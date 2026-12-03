@@ -1,0 +1,47 @@
+name: Optimisation images WebP
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/optimize-images.yml'
+permissions:
+  contents: write
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install Pillow
+      - name: Convertir et vérifier
+        run: |
+          python - <<'PY'
+          from PIL import Image, ImageOps
+          from pathlib import Path
+          sizes = {'Contact':800,'Forum':800,'site-bg':1920,'liens':800,'baleti-sauvage':1200,'papiers':800,'menu':800}
+          for name, limit in sizes.items():
+              src=Path('assets')/(name+'.jpg')
+              dst=src.with_suffix('.webp')
+              with Image.open(src) as original:
+                  im=ImageOps.exif_transpose(original).convert('RGB')
+                  im.thumbnail((limit,limit),Image.Resampling.LANCZOS)
+                  im.save(dst,'WEBP',quality=85,method=6)
+              with Image.open(dst) as check:
+                  check.verify()
+              print(src,src.stat().st_size,dst.stat().st_size)
+              if dst.stat().st_size >= src.stat().st_size:
+                  raise RuntimeError('No saving: '+name)
+          for path in [Path('index.html'),Path('prochain-baleti.html')]:
+              content=path.read_text(encoding='utf-8')
+              import re
+              for name in sizes:
+                  content=re.sub(r'assets/'+re.escape(name)+r'\.jpg(?!\?share=)', 'assets/'+name+'.webp',content)
+              path.write_text(content,encoding='utf-8')
+          PY
+      - name: Publier les fichiers optimisés
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/*.webp index.html prochain-baleti.html
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Optimiser sept images WebP en conservant les JPEG"
+          git push
