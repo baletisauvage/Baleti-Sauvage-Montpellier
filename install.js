@@ -11,7 +11,7 @@
   let installedHere=false;
   const installed=()=>installedHere||standalone.matches||navigator.standalone===true;
   let promptEvent=null;
-  const iconUrl=new URL('favicon_baleti_original.ico',document.baseURI).href;
+  const iconUrl=new URL('favicon_baleti_light.png',document.baseURI).href;
   const setButton=label=>{
     const icon=document.createElement('img');icon.src=iconUrl;icon.alt='';icon.width=32;icon.height=32;icon.draggable=false;
     const text=document.createElement('span');text.textContent=label;const arrow=document.createElement('span');arrow.className='install-arrow';arrow.setAttribute('aria-hidden','true');arrow.textContent='↗';button.replaceChildren(icon,text,arrow);
