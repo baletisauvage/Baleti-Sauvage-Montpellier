@@ -1,0 +1,64 @@
+name: Optimisation légère accueil
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/optimize-home-assets.yml'
+permissions:
+  contents: write
+jobs:
+  optimize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install Pillow
+      - name: Générer et vérifier les variantes
+        run: |
+          python - <<'PY'
+          from PIL import Image, ImageOps
+          from pathlib import Path
+          import math
+          ico=Path('favicon_baleti_original.ico')
+          with Image.open(ico) as im:
+              icon=im.convert('RGBA')
+              icon.thumbnail((64,64),Image.Resampling.LANCZOS)
+              icon.save('favicon_baleti_light.png',optimize=True)
+          src=Path('assets/site-bg.webp')
+          dst=Path('assets/site-bg-light.webp')
+          with Image.open(src) as im:
+              base=im.convert('RGB')
+              # Garder la résolution existante et choisir la meilleure qualité sous 210 Kio.
+              for q in (83,81,79,77,75):
+                  base.save(dst,'WEBP',quality=q,method=6)
+                  if dst.stat().st_size <= 210*1024:
+                      break
+              with Image.open(dst) as candidate:
+                  from PIL import ImageChops, ImageStat
+                  rms=ImageStat.Stat(ImageChops.difference(base,candidate.convert('RGB'))).rms
+                  psnr=20*math.log10(255/max(0.001,math.sqrt(sum(x*x for x in rms)/3)))
+                  print('Fond PSNR',psnr,'qualité',q)
+                  assert psnr>=35, 'Qualité insuffisante'
+          for old,new in [(ico,Path('favicon_baleti_light.png')),(src,dst)]:
+              with Image.open(new) as im:
+                  im.verify()
+              print(old,old.stat().st_size,new,new.stat().st_size)
+              assert new.stat().st_size < old.stat().st_size
+          p=Path('index.html')
+          s=p.read_text(encoding='utf-8')
+          s=s.replace('<link rel="icon" href="favicon_baleti_original.ico">','<link rel="icon" type="image/png" href="favicon_baleti_light.png">')
+          s=s.replace('<img src="favicon_baleti_original.ico" alt="" width="32" height="32">','<img src="favicon_baleti_light.png" alt="" width="32" height="32">')
+          s=s.replace("url('assets/site-bg.webp')","url('assets/site-bg-light.webp')")
+          hint='<link rel="preconnect" href="https://baleti-sauvage.baletisauvage.workers.dev" crossorigin>'
+          if hint not in s:
+              s=s.replace('<link rel="preload" as="image"',hint+'<link rel="preload" as="image"',1)
+          assert 'favicon_baleti_light.png' in s and 'assets/site-bg-light.webp' in s and hint in s
+          p.write_text(s,encoding='utf-8')
+          PY
+      - name: Enregistrer
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add favicon_baleti_light.png assets/site-bg-light.webp index.html
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Alléger fond et favicon et préconnecter API"
+          git push
