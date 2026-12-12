@@ -1130,6 +1130,24 @@ var worker_default = { async scheduled(event, env) {
     }
 
     if (p === "/api/admin" && request.method === "GET") {
+      const fields = new URL(request.url).searchParams.get("fields");
+      if (fields !== null) {
+        const readers = {
+          settings: () => settings(env.DB),
+          overrides: () => overrides(env.DB),
+          locations: () => locations(env.DB),
+          photos: async () => chronologicalMedia((env.GITHUB_TOKEN ? await photoData(env) : {photos:[]}).photos.map(photoPublic),"datePhoto"),
+          videos: async () => chronologicalMedia((env.GITHUB_TOKEN ? await videoData(env) : {videos:[]}).videos,"dateVideo"),
+          messages: () => messages(env.DB),
+          contacts: () => contacts(env.DB),
+          papers: async () => chronologicalMedia((env.GITHUB_TOKEN ? await paperData(env) : {papers:[]}).papers.map(paperPublic),"datePapier")
+        };
+        const keys = [...new Set(fields.split(","))];
+        if (!keys.every(k => Object.prototype.hasOwnProperty.call(readers,k))) return json({ok:false,error:"Champs invalides"},400);
+        const entries = await Promise.all(keys.map(async k => [k,await readers[k]()]));
+        return json({ok:true,...Object.fromEntries(entries)});
+      }
+
 
       // Staging sans GITHUB_TOKEN : consultation D1 possible, medias GitHub vides.
       // Les operations d'ecriture GitHub restent bloquees par gh() sans secret.
