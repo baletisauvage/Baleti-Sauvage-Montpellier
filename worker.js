@@ -1,41 +1,19 @@
 import { forumRoute } from "./worker/forum.js";
 import { contacts, contactPayload, attachmentAllowed, publicRateLimited, validFileSignature } from "./worker/contacts.js";
 import { boundedGalleryVideo, boundedAdminForm, uploadPhoto, uploadPaper } from "./worker/uploads.js";
-import { cleanPhoto, photoPublic, photoData, savePhotos, youtubeId, cleanVideo, videoData, saveVideos, chronologicalMedia, cleanPaper, paperPublic, paperData, savePapers, uploadAndIndex, cleanupGithubQueue } from "./worker/media.js";
-import { b64, from64, gh, arrayData, saveArray } from "./worker/github.js";
-import { API_ORIGIN, GH_OWNER, GH_REPO, GH_BRANCH, PHOTO_MANIFEST, VIDEO_MANIFEST, PAPER_MANIFEST } from "./worker/config.js";
-import { v71B2Auth, v71GalleryPut, v71GalleryDelete, v71MediaCopy, v71B2Put, v71B2Get, v71B2Delete, attachmentPut, attachmentGet, attachmentDelete, storageBudget, storageB2, storageGithub, storageCached, storageReport, STORAGE_QUOTAS } from "./worker/storage.js";
-import { DEFAULTS, ensureColumns, init, ensureInitialized, settings, save, overrides, locations, messages } from "./worker/database.js";
-import { safe, hash, signature, auth, rateKey, blocked, fail, WINDOW, MAX_FAIL } from "./worker/auth.js";
+import { cleanPhoto, photoPublic, photoData, savePhotos, youtubeId, cleanVideo, videoData, saveVideos, chronologicalMedia, cleanPaper, paperPublic, paperData, savePapers, cleanupGithubQueue } from "./worker/media.js";
+import { gh, arrayData, saveArray } from "./worker/github.js";
+import { API_ORIGIN, PHOTO_MANIFEST, VIDEO_MANIFEST, PAPER_MANIFEST } from "./worker/config.js";
+import { v71B2Auth, v71GalleryPut, v71GalleryDelete, v71MediaCopy, attachmentPut, attachmentGet, attachmentDelete, storageReport } from "./worker/storage.js";
+import { ensureInitialized, settings, save, overrides, locations, messages } from "./worker/database.js";
+import { safe, hash, auth, rateKey, blocked, fail } from "./worker/auth.js";
 import { SITE, headers, json, apiError } from "./worker/http.js";
 import { validHttpUrl, cleanLinks, validEmail, normalizePhone, coordsOK } from "./worker/validation.js";
-
-var __defProp = Object.defineProperty;
-
-var __name = (target, value) =>
-  __defProp(target, "name", { value, configurable: true });
-
-
 
 
 var COOKIE = "baleti_admin";
 
 var SESSION = 43200;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 // Phase 1: contacts, multipart messages and private R2 attachments.
