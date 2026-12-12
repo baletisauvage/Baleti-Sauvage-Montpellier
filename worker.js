@@ -1261,6 +1261,19 @@ var worker_default = { async scheduled(event, env) {
       const name = String(m.attachment_name || "piece-jointe").replace(/["\r\n\\]/g,"_");
       return new Response(file,{headers:headers({"Content-Type":"application/octet-stream","Content-Disposition":`attachment; filename="${name.replace(/[^\x20-\x7e]/g,"_")}"`,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})});
     }
+    if (p === "/api/messages/read-bulk" && request.method === "POST") {
+      const b = await request.json();
+      if (!Array.isArray(b?.ids) || b.ids.length<1 || b.ids.length>200 || !b.ids.every(id=>Number.isSafeInteger(id)&&id>0)) return json({ok:false,error:"Identifiants invalides"},400);
+      const ids=[...new Set(b.ids)];
+      const statements=[];
+      for(let i=0;i<ids.length;i+=50){
+        const part=ids.slice(i,i+50);
+        statements.push(env.DB.prepare("UPDATE messages SET lu=1 WHERE id IN ("+part.map(()=>"?").join(",")+")").bind(...part));
+      }
+      await env.DB.batch(statements);
+      return json({ok:true,messages:await messages(env.DB)});
+    }
+
     if (p === "/api/messages/read" && request.method === "POST") {
 
       const b = await request.json(), id = Number(b.id);
