@@ -218,6 +218,20 @@ async function init(DB) {
 
 __name(init, "init");
 
+const dbInitialization = new WeakMap();
+function ensureInitialized(DB) {
+  const existing = dbInitialization.get(DB);
+  if (existing && (existing.expiresAt === 0 || existing.expiresAt > Date.now())) return existing.promise;
+  const entry = {expiresAt:0,promise:null};
+  entry.promise = init(DB).then(() => {entry.expiresAt = Date.now()+300000;}).catch(error => {
+    if (dbInitialization.get(DB) === entry) dbInitialization.delete(DB);
+    throw error;
+  });
+  dbInitialization.set(DB,entry);
+  return entry.promise;
+}
+
+
 async function settings(DB) {
 
   const r = await DB.prepare("SELECT key,value FROM settings").all(), s = { ...DEFAULTS };
@@ -844,7 +858,7 @@ var worker_default = { async scheduled(event, env) {
     if (p === "/galerie-b2-v71" && request.method === "GET") return new Response("<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Migration galerie V7.1</title><style>body{font:16px system-ui;max-width:650px;margin:5vh auto;padding:20px;line-height:1.5}button{padding:15px;font:inherit;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eee;padding:12px}</style><h1>Galerie vers Backblaze B2</h1><p>Connecte-toi d'abord à <a href=\"/admin-v71\">l'administration V7.1</a>. Les originaux restent intacts.</p><button id=\"go\" type=\"button\">Copier et vérifier la galerie</button><p id=\"status\" aria-live=\"polite\">Page prête. Clique sur le bouton.</p><pre id=\"out\"></pre><script>var b=document.getElementById('go');b.addEventListener('click',async function(){var o=document.getElementById('out'),s=document.getElementById('status');b.disabled=true;var start=0,logs=[];s.textContent='Traitement en cours';try{for(var n=0;n<100;n++){var r=await fetch('/api/admin/migrate-gallery-v71',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({start:start}),credentials:'same-origin'});var d=await r.json();if(!r.ok||!Array.isArray(d.results)){s.textContent='Erreur : '+r.status;o.textContent=JSON.stringify(d,null,2);break}logs=logs.concat(d.results);o.textContent=JSON.stringify({total:d.total,traites:logs.length,results:logs},null,2);s.textContent=logs.length+' sur '+d.total+' traités';if(!d.ok){s.textContent='Un fichier a échoué. Tu peux relancer après correction.';break}if(d.done){s.textContent='Terminé : '+logs.length+' fichiers traités.';break}start=d.next}}catch(e){s.textContent='Erreur de connexion';o.textContent=String(e)}finally{b.disabled=false}});</script></html>",{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"}});
     if (p === "/") return json({ ok: true, site: "Bal\xE8ti Sauvage Montpellier", worker: "connect\xE9", database: true, adminConfigured: !!env.ADMIN_PASSWORD, githubConfigured: !!env.GITHUB_TOKEN });
 
-    await init(env.DB);
+    await ensureInitialized(env.DB);
 
     if(p==="/api/express/identify"&&request.method==="POST"){if(await publicRateLimited(request,env,"express-identify",30))return json({ok:false,error:"Trop de tentatives."},429);const b=await request.json(),value=String(b.contact||"").trim().slice(0,254);const normalized=value.replace(/[^0-9]/g,"").replace(/^33(?=[1-9])/,"0");const found=await env.DB.prepare("SELECT prenom FROM contacts WHERE active=1 AND (lower(trim(email))=lower(?) OR replace(replace(replace(replace(telephone,' ',''),'.',''),'-',''),'+33','0')=?) ORDER BY id DESC LIMIT 1").bind(value,normalized).first();if(!found)return json({ok:false,error:"Contact actif introuvable."},404);return json({ok:true,prenom:found.prenom});}
     if (p === "/api/messages" && request.method === "POST") {
