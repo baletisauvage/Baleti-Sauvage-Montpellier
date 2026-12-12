@@ -212,7 +212,7 @@ async function init(DB) {
 
   await ensureColumns(DB, "locations", { name: "TEXT", lat: "REAL", lng: "REAL", created_at: "TEXT" });
 
-  await ensureColumns(DB, "messages", { prenom: "TEXT", contact: "TEXT DEFAULT ''", message: "TEXT", date_creation: "TEXT", lu: "INTEGER NOT NULL DEFAULT 0", attachment_file_id: "TEXT", attachment_name: "TEXT", attachment_type: "TEXT", attachment_size: "INTEGER" });
+  await ensureColumns(DB, "messages", { prenom: "TEXT", contact: "TEXT DEFAULT ''", message: "TEXT", date_creation: "TEXT", lu: "INTEGER NOT NULL DEFAULT 0", attachment_file_id: "TEXT", attachment_name: "TEXT", attachment_type: "TEXT", attachment_size: "INTEGER", treated: "INTEGER NOT NULL DEFAULT 0" });
 
 }
 
@@ -268,7 +268,7 @@ __name(locations, "locations");
 
 async function messages(DB) {
 
-  return (await DB.prepare("SELECT m.id,m.prenom,m.contact,m.message,m.date_creation,m.lu,m.attachment_file_id,m.attachment_name,m.attachment_type,m.attachment_size,(SELECT COUNT(*) FROM published_attachments p WHERE p.source_message_id=m.id) AS published_count FROM messages m ORDER BY m.id DESC LIMIT 200").all()).results || [];
+  return (await DB.prepare("SELECT m.id,m.prenom,m.contact,m.message,m.date_creation,m.lu,m.treated,m.attachment_file_id,m.attachment_name,m.attachment_type,m.attachment_size,(SELECT COUNT(*) FROM published_attachments p WHERE p.source_message_id=m.id) AS published_count FROM messages m ORDER BY m.id DESC LIMIT 200").all()).results || [];
 
 }
 
@@ -1139,6 +1139,25 @@ var worker_default = { async scheduled(event, env) {
 
     }
 
+    if(p==="/api/messages/activate-contact"&&request.method==="POST"){
+      const b=await request.json(),id=Number(b.id);
+      if(!Number.isSafeInteger(id)||id<1)return json({ok:false,error:"Identifiant invalide"},400);
+      const m=await env.DB.prepare("SELECT prenom,contact FROM messages WHERE id=?").bind(id).first();
+      if(!m)return json({ok:false,error:"Message introuvable"},404);
+      const raw=String(m.contact||"").trim(),email=validEmail(raw)?raw.toLowerCase():"",phone=normalizePhone(raw.replace(/^0033/,"+33"));
+      if(!email&&!phone)return json({ok:false,error:"Coordonnée non compatible avec les contacts"},400);
+      const match="((email<>'' AND lower(trim(email))=?) OR (telephone<>'' AND telephone=?))";
+      await env.DB.prepare("INSERT INTO contacts(prenom,email,telephone,consent,active,approval_status) SELECT ?,?,?,0,1,'approved' WHERE NOT EXISTS(SELECT 1 FROM contacts WHERE "+match+")").bind(String(m.prenom||"").trim().slice(0,60)||"Contact",email,phone,email,phone).run();
+      const existing=await env.DB.prepare("SELECT active FROM contacts WHERE "+match+" ORDER BY active DESC LIMIT 1").bind(email,phone).first();
+      if(!existing?.active)return json({ok:false,error:"Contact existant inactif : gérer sa fiche dans CONTACTS."},409);
+      return json({ok:true,contacts:await contacts(env.DB)});
+    }
+    if(p==="/api/messages/treated"&&request.method==="POST"){
+      const b=await request.json(),id=Number(b.id);
+      if(!Number.isSafeInteger(id)||id<1||typeof b.treated!=="boolean")return json({ok:false,error:"Requête invalide"},400);
+      await env.DB.prepare("UPDATE messages SET treated=? WHERE id=?").bind(b.treated?1:0,id).run();
+      return json({ok:true,messages:await messages(env.DB)});
+    }
     if(p==="/api/contacts/approve"&&request.method==="POST"){const b=await request.json(),id=Number(b.id);if(!Number.isSafeInteger(id)||id<1)return json({ok:false,error:"Identifiant invalide"},400);await env.DB.prepare("UPDATE contacts SET active=1,approval_status='approved',updated_at=CURRENT_TIMESTAMP WHERE id=? AND approval_status='pending'").bind(id).run();return json({ok:true,contacts:await contacts(env.DB)});}
     if(p==="/api/contacts/reject"&&request.method==="POST"){const b=await request.json(),id=Number(b.id);if(!Number.isSafeInteger(id)||id<1)return json({ok:false,error:"Identifiant invalide"},400);await env.DB.prepare("UPDATE contacts SET active=0,approval_status='rejected',updated_at=CURRENT_TIMESTAMP WHERE id=? AND approval_status='pending'").bind(id).run();return json({ok:true,contacts:await contacts(env.DB)});}
     if (p === "/api/contacts/deactivate" && request.method === "POST") {
