@@ -1,0 +1,50 @@
+name: Phase 3 - local performance comparison
+on:
+  push:
+    branches: [refactor-admin-phase3]
+    paths: ['.github/workflows/phase3-performance.yml']
+permissions:
+  contents: read
+jobs:
+  performance:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Measure local page load with production network blocked
+        run: |
+          git worktree add --detach /tmp/baleti-original 5809f53a9f3f781eadc2c20fa80f5b727087a2c2
+          npm install --prefix /tmp/perf --no-audit --no-fund playwright@1.56.1
+          /tmp/perf/node_modules/.bin/playwright install --with-deps chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/baleti-original >/tmp/original.log 2>&1 &
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory "$PWD" >/tmp/candidate.log 2>&1 &
+          cat >/tmp/perf/check.mjs <<'EOF'
+          import {chromium} from 'playwright';
+          import fs from 'node:fs';
+          import {gzipSync} from 'node:zlib';
+          const browser=await chromium.launch();
+          const median=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)];
+          for(const file of ['admin.html','admin-messages.html','admin-contacts.html']){
+            const sizes=['/tmp/baleti-original/','. /'.replace(' ','')].map(root=>{const b=fs.readFileSync(root+file);const assets=[...b.toString().matchAll(/(?:src|href)="(admin-[a-z-]+\.(?:css|js))"/g)].map(m=>fs.readFileSync(root+m[1]));return {bytes:b.length,gzip:gzipSync(b).length,assets:assets.length,totalGzip:gzipSync(b).length+assets.reduce((s,x)=>s+gzipSync(x).length,0)}});
+            console.log('SIZE',file,JSON.stringify(sizes));
+            if(file.endsWith('.js'))continue;
+            const data={8765:[],8766:[]};
+            for(let i=0;i<7;i++)for(const port of (i%2?[8766,8765]:[8765,8766])){
+              const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+              await ctx.route('**/*',r=>{const u=new URL(r.request().url());return u.hostname==='127.0.0.1'&&u.port===String(port)&&!u.pathname.startsWith('/api/')?r.continue():r.abort()});
+              const p=await ctx.newPage();
+              const cdp=await ctx.newCDPSession(p);
+              await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+              await p.goto('http://127.0.0.1:'+port+'/'+file,{waitUntil:'load'});
+              data[port].push(await p.evaluate(()=>{const n=performance.getEntriesByType('navigation')[0];return {load:n.loadEventEnd||performance.now(),dom:n.domContentLoadedEventEnd,fcp:performance.getEntriesByName('first-contentful-paint')[0]?.startTime??null}}));
+              await ctx.close();
+            }
+            console.log('TIMING',file,JSON.stringify(Object.fromEntries(Object.entries(data).map(([port,rows])=>[port,Object.fromEntries(['load','dom','fcp'].map(k=>[k,rows.some(r=>r[k]===null)?null:median(rows.map(r=>r[k]))]))]))));
+          }
+          await browser.close();
+          EOF
+          node /tmp/perf/check.mjs
