@@ -42,7 +42,7 @@ jobs:
             const scripts=[];
             function visit(n){
               const attrs=Object.fromEntries((n.attrs||[]).map(a=>[a.name,a.value]));
-              if(attrs.style==='width:100%'||attrs.style==='width: 100%')attrs.style='width:100%';
+              if(attrs.style&&/^(?:[a-z-]+:\s*-?[\d.]+(?:px|%)?\s*;?\s*|position:\s*absolute\s*;?\s*)+$/.test(attrs.style))attrs.style=attrs.style.replace(/\s+/g,'');
               if(n.tagName==='script'&&!attrs.src&&!/json/.test(attrs.type||'')){
                 scripts.push(ast((n.childNodes||[]).map(x=>x.value||'').join(''),attrs.type==='module'?'module':'script'));
               }
