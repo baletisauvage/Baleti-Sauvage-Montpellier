@@ -77,6 +77,22 @@ jobs:
               assert.deepEqual(await run(originalStorage),await run(storage));console.log('PASS storage mock',name);
             }
           } finally {globalThis.fetch=savedFetch;}
+          const github=await import('./worker/github.js');
+          const ghNames=['b64','from64','gh','arrayData','saveArray'];
+          const originalGh=new Function(part('var __defProp','var API_ORIGIN')+old.match(/^var (?:GH_(?:OWNER|REPO|BRANCH)|(?:PHOTO|VIDEO|PAPER)_MANIFEST) = .*;$/gm).join('\n')+part('function b64(','function cleanPhoto(')+'return {'+ghNames.join(',')+'}')();
+          for(const s of ['','Balèti','abc','🎵']){const bytes=new TextEncoder().encode(s);assert.equal(originalGh.b64(bytes),github.b64(bytes));assert.equal(originalGh.from64(originalGh.b64(bytes)),github.from64(github.b64(bytes)));console.log('PASS base64',s);}
+          try {
+            for(const status of [200,404,409,412,503]){
+              const run=async obj=>{const calls=[];globalThis.fetch=async (url,opts)=>{calls.push([String(url),opts]);return new Response('{"sha":"abc","content":"W10="}',{status});};let result;try{result=await obj.gh({GITHUB_TOKEN:'mock'},'photos/a b.json','GET',null,true);}catch(e){result={error:e.message,status:e.status};}return {calls,result};};
+              assert.deepEqual(await run(originalGh),await run(github));console.log('PASS github',status);
+            }
+            for(const row of [null,{content:'[]',revision:2},{content:'{}',revision:2}]){
+              for(const name of ['arrayData','saveArray']){
+                const run=async obj=>{const calls=[];globalThis.fetch=async()=>new Response('{"sha":"abc","content":"W10="}');const env={GITHUB_TOKEN:'mock',DB:{prepare(sql){calls.push(sql);return {bind(...args){calls.push(args);return this},async first(){return row},async run(){return {meta:{changes:1}}}}}}};let result;try{result=await obj[name](env,'photos/photos.json',[],row?'2':'abc','test');}catch(e){result={error:e.message,status:e.status};}return {calls,result};};
+                assert.deepEqual(await run(originalGh),await run(github));console.log('PASS manifest',name);
+              }
+            }
+          } finally {globalThis.fetch=savedFetch;}
           assert.equal(typeof worker.fetch,'function');
           EOF
           npx --yes wrangler@3.90.0 deploy worker.js --config wrangler.jsonc --dry-run --outdir /tmp/phase5-bundle
