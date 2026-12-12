@@ -117,6 +117,27 @@ jobs:
             const run=async obj=>{try{return Array.from(new Uint8Array(await obj.boundedGalleryVideo(new Request('https://example.org',{method:'POST',headers:{'Content-Length':String(length)},body:new Uint8Array([1,2,3])}))));}catch(e){return {error:e.message,status:e.status};}};
             assert.deepEqual(await run(originalUploads),await run(uploadModule));console.log('PASS boundedGalleryVideo',length);
           }
+          const forum=await import('./worker/forum.js');
+          const originalForum=new Function('apiError',part('async function forumRoute(','var worker_default')+'return forumRoute')((await import('./worker/http.js')).apiError);
+          const cases=[
+            ['GET','/other'],['GET','/api/forum'],['OPTIONS','/api/forum'],
+            ['GET','/api/forum',null,false,'https://example.org'],
+            ['GET','/api/forum/admin',null,false],['GET','/api/forum/admin',null,true],
+            ['POST','/api/forum','bad'],['POST','/api/forum','{}'],
+            ['POST','/api/forum',JSON.stringify({nickname:'Anne',body:'Bonjour'})],
+            ['POST','/api/forum',JSON.stringify({nickname:'Anne',body:'Bonjour',parent_id:'missing'})],
+            ['POST','/api/forum/moderate','{}',false],['POST','/api/forum/moderate','{}',true],
+            ['POST','/api/forum/moderate',JSON.stringify({id:'12345678-1234-1234-1234-123456789abc'}),true],
+            ['DELETE','/api/forum']
+          ];
+          const realNow=Date.now;
+          Date.now=()=>1797091200000;
+          try {
+            for(const [method,path,body,admin=false,origin='https://baletisauvage.github.io'] of cases){
+              const run=async fn=>{const calls=[];const env={DB:{prepare(sql){calls.push(sql);return {bind(...args){calls.push(args.map(x=>typeof x==='string'&&/^[0-9a-f-]{36}$/.test(x)&&x!=='12345678-1234-1234-1234-123456789abc'?'generated-id':x));return this},async all(){return {results:[]}},async first(){return null},async run(){return {success:true}}}}}};const r=await fn(new Request('https://example.org'+path,{method,headers:{Origin:origin},...(body!=null?{body}:{})}),env,async()=>admin);if(!r)return {calls,result:null};let result=await r.text();if(r.status===201){const obj=JSON.parse(result);assert.match(obj.id,/^[0-9a-f-]{36}$/);obj.id='generated-id';result=JSON.stringify(obj);}return {calls,result,status:r.status,headers:[...r.headers]};};
+              assert.deepEqual(await run(originalForum),await run(forum.forumRoute));console.log('PASS forum',method,path);
+            }
+          } finally {Date.now=realNow;}
           assert.equal(typeof worker.fetch,'function');
           EOF
           npx --yes wrangler@3.90.0 deploy worker.js --config wrangler.jsonc --dry-run --outdir /tmp/phase5-bundle
