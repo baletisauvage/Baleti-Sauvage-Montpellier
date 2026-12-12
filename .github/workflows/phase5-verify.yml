@@ -141,3 +141,39 @@ jobs:
           assert.equal(typeof worker.fetch,'function');
           EOF
           npx --yes wrangler@3.90.0 deploy worker.js --config wrangler.jsonc --dry-run --outdir /tmp/phase5-bundle
+
+      - name: Compare baseline and candidate bundle sizes
+        run: |
+          git worktree add --detach /tmp/phase5-baseline f6d7a4bf5fff53a7fc91a798b76d3cc45120c671
+          cd /tmp/phase5-baseline
+          npx --yes wrangler@3.90.0 deploy worker.js --config wrangler.jsonc --dry-run --outdir /tmp/phase5-old-bundle
+      - name: Compare public site and local worker response performance
+        run: |
+          git diff --exit-code f6d7a4bf5fff53a7fc91a798b76d3cc45120c671 HEAD -- '*.html' '*.css' ':!worker/*' '*.js' ':!worker.js'
+          node --experimental-default-type=module --input-type=module <<'EOF'
+          import assert from 'node:assert/strict';
+          import {performance} from 'node:perf_hooks';
+          import before from '/tmp/old-worker.mjs';
+          import after from './worker.js';
+          const make=()=>({DB:{prepare(){return {bind(){return this},async all(){return {results:[]}},async first(){return null},async run(){return {success:true}}}},async batch(){return []}}});
+          const envs=[make(),make()];
+          const workers=[before,after];
+          const results=[[],[]];
+          for(let i=0;i<1100;i++){
+            for(const k of i%2?[1,0]:[0,1]){
+              const req=new Request('https://baleti-sauvage.baletisauvage.workers.dev/api/forum',{method:'OPTIONS',headers:{Origin:'https://baletisauvage.github.io'}});
+              const start=performance.now();
+              const r=await workers[k].fetch(req,envs[k],{waitUntil(){}});
+              const elapsed=performance.now()-start;
+              if(i>=100)results[k].push(elapsed);
+              if(k===0)globalThis.expected=[r.status,[...r.headers]];
+              else if(i%2===0)assert.deepEqual([r.status,[...r.headers]],globalThis.expected);
+            }
+          }
+          for(let k=0;k<2;k++){const a=results[k].sort((a,b)=>a-b);console.log('BENCH',k===0?'baseline':'candidate','median_ms',a[500],'p95_ms',a[950]);}
+          EOF
+      - name: Public PageSpeed mobile (production only)
+        continue-on-error: true
+        run: |
+          curl --fail --max-time 180 --retry 1 --get 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed' --data-urlencode 'url=https://baletisauvage.github.io/Baleti-Sauvage-Montpellier/' --data-urlencode 'strategy=mobile' --data-urlencode 'category=performance' -o /tmp/psi.json
+          node -e "const r=require('/tmp/psi.json').lighthouseResult; console.log('PRODUCTION_PSI',r.categories.performance.score*100); for(const k of ['first-contentful-paint','largest-contentful-paint','total-blocking-time','cumulative-layout-shift','speed-index']) console.log(k,r.audits[k].displayValue)"
