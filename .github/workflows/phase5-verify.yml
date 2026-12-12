@@ -37,6 +37,21 @@ jobs:
               assert.equal(x.status,y.status);assert.deepEqual([...x.headers],[...y.headers]);assert.equal(await x.text(),await y.text());console.log('PASS',name,status);
             }
           }
+          const security=await import('./worker/auth.js');
+          const authNames=['safe','hash','signature','auth','rateKey','blocked','fail'];
+          const original=new Function(part('var __defProp','var API_ORIGIN')+old.match(/^var WINDOW = .*;$/m)[0]+old.match(/^var MAX_FAIL = .*;$/m)[0]+part('function safe(','async function ensureColumns(')+part('async function rateKey(','function validHttpUrl(')+'return {'+authNames.join(',')+'}')();
+          const token='a'.repeat(64);
+          const req=new Request('https://example.org',{headers:{Cookie:'baleti_admin='+token,'CF-Connecting-IP':'192.0.2.1'}});
+          for(const [name,args] of [['safe',['a','a']],['safe',['a','b']],['safe',['a','ab']],['hash',['abc']],['signature',['test']],['rateKey',[req,{ADMIN_PASSWORD:'test'}]],['auth',[req,{}]],['auth',[new Request('https://example.org'),{}]]]){
+            assert.deepEqual(await original[name](...args),await security[name](...args));console.log('PASS',name);
+          }
+          for(const row of [null,{expires_at:Math.floor(Date.now()/1000)+3600},{expires_at:1},{failures:5,first_failure:Math.floor(Date.now()/1000)},{failures:2,first_failure:1}]){
+            for(const name of ['auth','blocked','fail']){
+              const make=()=>{const calls=[];return {calls,env:{DB:{prepare(sql){calls.push(sql);return {bind(...args){calls.push(args);return this},async first(){return row},async run(){return {success:true}}}}}}}};
+              const x=make(),y=make();const args=z=>name==='auth'?[req,z.env]:[z.env,'test'];
+              assert.deepEqual(await original[name](...args(x)),await security[name](...args(y)));assert.deepEqual(x.calls,y.calls);console.log('PASS',name);
+            }
+          }
           assert.equal(typeof worker.fetch,'function');
           EOF
           npx --yes wrangler@3.90.0 deploy worker.js --config wrangler.jsonc --dry-run --outdir /tmp/phase5-bundle
