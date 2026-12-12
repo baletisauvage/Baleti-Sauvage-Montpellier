@@ -1,0 +1,70 @@
+name: Phase 3 - browser comparison
+on:
+  push:
+    branches: [refactor-admin-phase3]
+    paths: ['.github/workflows/phase3-browser.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare browser rendering without production access
+        run: |
+          git worktree add --detach /tmp/baleti-original 5809f53a9f3f781eadc2c20fa80f5b727087a2c2
+          npm install --prefix /tmp/browser-check --no-audit --no-fund playwright@1.56.1
+          /tmp/browser-check/node_modules/.bin/playwright install --with-deps chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/baleti-original >/tmp/original.log 2>&1 &
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory "$PWD" >/tmp/candidate.log 2>&1 &
+          mkdir -p /tmp/browser-results
+          cat >/tmp/browser-check/check.mjs <<'EOF'
+          import {chromium} from 'playwright';
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const browser=await chromium.launch();
+          let failures=0;
+          const files=fs.readdirSync('.').filter(p=>p==='index.html'||/^admin(?:-.*)?\.html$/.test(p));
+          for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
+            for(const file of files){
+              const results=[];
+              for(const port of [8765,8766]){
+                const context=await browser.newContext({viewport,serviceWorkers:'block',reducedMotion:'reduce'});
+                await context.route('**/*',route=>{
+                  const u=new URL(route.request().url());
+                  return u.hostname==='127.0.0.1'&&u.port===String(port)&&!u.pathname.startsWith('/api/')?route.continue():route.abort();
+                });
+                const page=await context.newPage(),errors=[];
+                page.on('pageerror',e=>errors.push(e.message));
+                await page.goto('http://127.0.0.1:'+port+'/'+file,{waitUntil:'load'});
+                await page.waitForTimeout(500);
+                const state=await page.evaluate(()=>({
+                  confirmType:typeof window.baletiConfirm,
+                  styles:[...document.querySelectorAll('.ba-bottom,.ba-more,.ba-page-title,.ba-page-back')].map(e=>{const s=getComputedStyle(e);return [s.display,s.position,s.color,s.fontSize,s.padding,s.margin]}),
+                  title:document.title,
+                  text:document.body.innerText.replace(/\s+/g,' ').trim(),
+                  controls:[...document.querySelectorAll('button,input,select,textarea,a')].filter(e=>e.getClientRects().length).map(e=>({tag:e.tagName,id:e.id,text:e.innerText?.trim().replace(/\s+/g,' '),type:e.getAttribute('type'),disabled:!!e.disabled})),
+                  width:document.documentElement.scrollWidth
+                }));
+                await page.screenshot({path:'/tmp/browser-results/'+file+'-'+viewport.width+'-'+port+'.png',animations:'disabled'});
+                results.push({state,errors});
+                await context.close();
+              }
+              try{assert.deepEqual(results[0],results[1]);console.log('PASS',file,viewport.width);}
+              catch(e){failures++;console.error('FAIL',file,viewport.width,e.message.slice(0,1000));}
+            }
+          }
+          await browser.close();
+          if(failures)process.exitCode=1;
+          EOF
+          node /tmp/browser-check/check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase3-browser-screenshots
+          path: /tmp/browser-results
