@@ -1,0 +1,50 @@
+
+      .admin-menu-grid button {
+        position: relative;
+        padding-right: 34px;
+      }
+      .admin-menu-grid .forum-unread {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        margin: 0;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 4px;
+        font-size: 10px;
+        border: 1px solid #f4f0e7;
+      }
+      .ba-bottom a,
+      .ba-bottom button,
+      .ba-more a {
+        position: relative;
+      }
+      .ba-nav-badge {
+        position: absolute;
+        top: 1px;
+        left: calc(50% + 5px);
+        min-width: 17px;
+        height: 17px;
+        padding: 0 3px;
+        box-sizing: border-box;
+        border: 1px solid #f4f0e7;
+        border-radius: 20px;
+        background: #b91c1c;
+        color: white;
+        font:
+          700 10px/15px Arial,
+          sans-serif;
+        text-align: center;
+        pointer-events: none;
+      }
+      .ba-nav-badge[hidden] {
+        display: none !important;
+      }
+      .ba-more a .ba-nav-badge {
+        left: auto;
+        right: 0;
+        top: 12px;
+      }
+      .ba-more a {
+        padding-right: 34px;
+      }

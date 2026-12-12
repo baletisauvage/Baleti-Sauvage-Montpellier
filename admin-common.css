@@ -1,0 +1,128 @@
+
+      .admin-menu-grid button {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex-wrap: wrap;
+      }
+      .admin-menu-grid button svg {
+        width: 19px;
+        height: 19px;
+        flex: none;
+      }
+      .ba-bottom {
+        display: none;
+      }
+      .ba-dialog {
+        box-sizing: border-box;
+        width: min(420px, 90vw);
+        max-height: 85vh;
+        overflow: auto;
+        background: #f4f0e7;
+        color: #17130d;
+        border: 1px solid #62594c;
+        border-radius: 8px;
+        padding: 24px;
+        font:
+          16px/1.5 Arial,
+          sans-serif;
+      }
+      .ba-dialog::backdrop {
+        background: #17130d88;
+      }
+      .ba-dialog h2 {
+        font:
+          500 24px Georgia,
+          serif;
+        margin: 0 0 16px;
+      }
+      .ba-dialog p {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .ba-dialog .ba-actions {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+      }
+      .ba-dialog button {
+        width: auto;
+        min-height: 44px;
+        margin: 0;
+        padding: 10px 16px;
+        border: 1px solid #17130d;
+        background: transparent;
+        color: #17130d;
+        font:
+          700 14px Arial,
+          sans-serif;
+      }
+      .ba-dialog button[value="yes"] {
+        background: #9b2118;
+        color: white;
+        border-color: #9b2118;
+      }
+      .ba-dialog a {
+        display: block;
+        color: #17130d;
+        padding: 12px 0;
+        border-bottom: 1px solid #b9b1a3;
+        text-decoration: none;
+      }
+      .ba-dialog :focus-visible,
+      .ba-bottom :focus-visible {
+        outline: 2px solid #9b2118;
+        outline-offset: 2px;
+      }
+      @media (max-width: 700px) {
+        body.ba-nav-ready {
+          padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+        }
+        .ba-bottom {
+          position: fixed;
+          z-index: 900;
+          bottom: 0;
+          left: 0;
+          right: 0;
+          display: grid;
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          background: #f4f0e7;
+          border-top: 1px solid #62594c;
+          padding: 5px 3px calc(5px + env(safe-area-inset-bottom, 0px));
+          box-shadow: 0 -3px 12px #17130d12;
+        }
+        .ba-bottom a,
+        .ba-bottom button {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 4px;
+          min-height: 52px;
+          min-width: 0;
+          width: 100%;
+          margin: 0;
+          padding: 4px 0;
+          border: 0;
+          background: transparent;
+          color: #17130d;
+          text-decoration: none;
+          font:
+            600 10px Arial,
+            sans-serif;
+          text-transform: none;
+          letter-spacing: 0;
+        }
+        .ba-bottom svg {
+          width: 23px;
+          height: 23px;
+        }
+        .ba-bottom [aria-current="page"] {
+          color: #9b2118;
+        }
+        .ba-bottom[hidden],
+        body:has(input:focus, textarea:focus, select:focus) .ba-bottom {
+          display: none !important;
+        }
+      }
