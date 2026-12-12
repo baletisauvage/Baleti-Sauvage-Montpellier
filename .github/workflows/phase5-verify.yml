@@ -52,6 +52,18 @@ jobs:
               assert.deepEqual(await original[name](...args(x)),await security[name](...args(y)));assert.deepEqual(x.calls,y.calls);console.log('PASS',name);
             }
           }
+          const database=await import('./worker/database.js');
+          const dbNames=['DEFAULTS','ensureColumns','init','ensureInitialized','settings','save','overrides','locations','messages'];
+          const originalDb=new Function(part('var __defProp','var API_ORIGIN')+part('var DEFAULTS =','var headers =')+part('async function ensureColumns(','async function rateKey(')+'return {'+dbNames.join(',')+'}')();
+          for(const rows of [[],[{key:'mode',value:'"sun"'},{key:'test',value:'invalid'}],[{name:'approval_status'}]]){
+            for(const name of dbNames.slice(1)){
+              const make=()=>{const calls=[];const DB={prepare(sql){calls.push(sql);return {bind(...args){calls.push(args);return this},async all(){return {results:rows}},async run(){return {success:true}}}},async batch(stmts){calls.push(['batch',stmts.length]);return []}};return {calls,DB}};
+              const x=make(),y=make();const args=z=>name==='ensureColumns'?[z.DB,'contacts',{approval_status:'TEXT'}]:name==='save'?[z.DB,'test',{x:1}]:[z.DB];
+              assert.deepEqual(await originalDb[name](...args(x)),await database[name](...args(y)));assert.deepEqual(x.calls,y.calls);console.log('PASS',name);
+              if(name==='ensureInitialized'){await originalDb[name](x.DB);await database[name](y.DB);assert.deepEqual(x.calls,y.calls);}
+            }
+          }
+          assert.deepEqual(originalDb.DEFAULTS,database.DEFAULTS);
           assert.equal(typeof worker.fetch,'function');
           EOF
           npx --yes wrangler@3.90.0 deploy worker.js --config wrangler.jsonc --dry-run --outdir /tmp/phase5-bundle
