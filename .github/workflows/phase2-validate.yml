@@ -1,0 +1,58 @@
+name: Phase 2 - regression checks
+on:
+  push:
+    branches: [refactor-format-phase2]
+    paths: ['.github/workflows/phase2-validate.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare normalized source
+        run: |
+          git worktree add --detach /tmp/baleti-original db4561b610a1db8a8a2ec4053451b2ec1a9cb43f
+          npm install --prefix /tmp/phase2 --no-audit --no-fund prettier@3.6.2 acorn@8.15.0 parse5@7.3.0
+          cat > /tmp/phase2/check.mjs <<'EOF'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          import prettier from 'prettier';
+          import {parse as js} from 'acorn';
+          import {parse as html} from 'parse5';
+          const clean = x => JSON.parse(JSON.stringify(x,(k,v)=>['start','end','raw','loc'].includes(k)?undefined:typeof v==='bigint'?String(v):v));
+          const ast = (s,sourceType='script')=>clean(js(s,{ecmaVersion:'latest',sourceType}));
+          function tree(s){
+            const scripts=[];
+            function visit(n){
+              const attrs=Object.fromEntries((n.attrs||[]).map(a=>[a.name,a.value]));
+              if(n.tagName==='script'&&!attrs.src&&!/json/.test(attrs.type||'')){
+                scripts.push(ast((n.childNodes||[]).map(x=>x.value||'').join(''),attrs.type==='module'?'module':'script'));
+              }
+              return [n.nodeName,attrs,n.nodeName==='#text'&&!['script','style'].includes(n.parentNode?.tagName)?n.value.replace(/\s+/g,' ').trim():undefined,(n.childNodes||[]).filter(x=>x.nodeName!=='#comment'&&!(x.nodeName==='#text'&&!x.value.trim())).map(visit)];
+            }
+            return {dom:visit(html(s)),scripts};
+          }
+          let failures=0;
+          for(const p of fs.readdirSync('.').filter(p=>p==='index.html'||/^admin(?:-.*)?\.html$/.test(p)||p==='worker.js')){
+            try{
+              const before=fs.readFileSync('/tmp/baleti-original/'+p,'utf8'),after=fs.readFileSync(p,'utf8');
+              const options={filepath:p,htmlWhitespaceSensitivity:'strict'};
+              assert.equal(await prettier.format(before,options),await prettier.format(after,options),'normalized formatting differs');
+              if(p.endsWith('.js')) assert.deepEqual(ast(before,'module'),ast(after,'module'));
+              else {
+                const a=tree(before),b=tree(after);
+                assert.deepEqual(a.scripts,b.scripts,'script AST differs');
+                assert.deepEqual(a.dom,b.dom,'DOM structure or attributes differ');
+              }
+              console.log('PASS',p);
+            }catch(e){failures++;console.error('FAIL',p,e.message.slice(0,500));}
+          }
+          if(failures) process.exitCode=1;
+          EOF
+          node /tmp/phase2/check.mjs
