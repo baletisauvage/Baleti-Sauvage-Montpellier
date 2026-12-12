@@ -105,6 +105,18 @@ jobs:
           const items=[{datePhoto:'2026-01-01'},{datePhoto:'2025-01-01'},{ajouteLe:'2026-12-12'}];
           assert.deepEqual(originalMedia.chronologicalMedia(structuredClone(items),'datePhoto'),media.chronologicalMedia(structuredClone(items),'datePhoto'));
           console.log('PASS chronologicalMedia');
+          const contactModule=await import('./worker/contacts.js');
+          const uploadModule=await import('./worker/uploads.js');
+          const originalContacts=new Function('normalizePhone','validEmail','hash',part('async function contacts(','// Module de routes')+'return {contacts,contactPayload,attachmentAllowed,publicRateLimited,validFileSignature}')(validation.normalizePhone,validation.validEmail,security.hash);
+          for(const b of [{},{prenom:'Anne',email:' A@B.FR '},{prenom:'Paul',telephone:'+33612345678'},{prenom:'X',telephone:'123'}]){assert.deepEqual(originalContacts.contactPayload(b),contactModule.contactPayload(b));console.log('PASS contactPayload');}
+          for(const [name,type,bytes] of [['a.jpg','image/jpeg',[255,216,255]],['a.pdf','application/pdf',[37,80,68,70,45]],['a.png','image/png',[1,2]],['a.exe','application/octet-stream',[0]],['a.txt','text/plain',[65,0]]]){
+            const file={name,type};assert.equal(originalContacts.attachmentAllowed(file),contactModule.attachmentAllowed(file));assert.equal(originalContacts.validFileSignature(file,new Uint8Array(bytes)),contactModule.validFileSignature(file,new Uint8Array(bytes)));console.log('PASS attachment',name);
+          }
+          const originalUploads=new Function(part('var __defProp','var API_ORIGIN')+part('// Phase 34:','// Phase 1: contacts')+'return {boundedGalleryVideo,boundedAdminForm}')();
+          for(const length of [0,3,4,52428801]){
+            const run=async obj=>{try{return Array.from(new Uint8Array(await obj.boundedGalleryVideo(new Request('https://example.org',{method:'POST',headers:{'Content-Length':String(length)},body:new Uint8Array([1,2,3])}))));}catch(e){return {error:e.message,status:e.status};}};
+            assert.deepEqual(await run(originalUploads),await run(uploadModule));console.log('PASS boundedGalleryVideo',length);
+          }
           assert.equal(typeof worker.fetch,'function');
           EOF
           npx --yes wrangler@3.90.0 deploy worker.js --config wrangler.jsonc --dry-run --outdir /tmp/phase5-bundle
