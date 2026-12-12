@@ -1,0 +1,69 @@
+name: Phase 3 - cached navigation
+on:
+  push:
+    branches: [refactor-admin-phase3]
+    paths: ['.github/workflows/phase3-cache.yml']
+permissions:
+  contents: read
+jobs:
+  cache:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          git worktree add --detach /tmp/baleti-original 5809f53a9f3f781eadc2c20fa80f5b727087a2c2
+          npm install --prefix /tmp/perf --no-audit --no-fund playwright@1.56.1
+          /tmp/perf/node_modules/.bin/playwright install --with-deps chromium
+          cat >/tmp/perf/server.py <<'PY'
+          import http.server, sys, os, gzip
+          from pathlib import Path
+          os.chdir(sys.argv[2])
+          class Handler(http.server.BaseHTTPRequestHandler):
+              def do_GET(self):
+                  from urllib.parse import urlsplit
+                  name=urlsplit(self.path).path.lstrip('/')
+                  if not name or '/' in name or not name.startswith('admin') or not name.endswith(('.html','.js','.css')):
+                      self.send_error(404); return
+                  p=Path(name)
+                  if not p.is_file(): self.send_error(404); return
+                  b=gzip.compress(p.read_bytes())
+                  self.send_response(200)
+                  self.send_header('Content-Type',{'html':'text/html','js':'application/javascript','css':'text/css'}[name.rsplit('.',1)[1]])
+                  self.send_header('Content-Encoding','gzip')
+                  self.send_header('Content-Length',str(len(b)))
+                  self.send_header('Cache-Control','no-store' if name.endswith('.html') else 'public, max-age=3600')
+                  self.end_headers(); self.wfile.write(b)
+          http.server.ThreadingHTTPServer(('127.0.0.1',int(sys.argv[1])),Handler).serve_forever()
+          PY
+          python3 /tmp/perf/server.py 8765 /tmp/baleti-original &
+          python3 /tmp/perf/server.py 8766 "$PWD" &
+          cat >/tmp/perf/cache.mjs <<'EOF'
+          import {chromium} from 'playwright';
+          const browser=await chromium.launch({args:['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--no-proxy-server']});
+          const files=['admin.html','admin-messages.html','admin-contacts.html','admin-photos.html','admin.html'];
+          for(const port of [8765,8766]){
+            const runs=[];
+            for(let i=0;i<5;i++){
+              const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+              const p=await ctx.newPage(), cdp=await ctx.newCDPSession(p);
+              await cdp.send('Network.enable');
+              await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:80,downloadThroughput:200000,uploadThroughput:100000});
+              await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+              const rows=[];
+              for(const file of files){
+                await p.goto('http://127.0.0.1:'+port+'/'+file,{waitUntil:'load'});
+                rows.push(await p.evaluate(()=>{const n=performance.getEntriesByType('navigation')[0];const a=performance.getEntriesByType('resource').filter(r=>r.name.startsWith(location.origin+'/admin-')&&/\.(css|js)$/.test(r.name));return {ms:n.loadEventEnd||performance.now(),bytes:n.transferSize+a.reduce((s,r)=>s+r.transferSize,0),cached:a.filter(r=>r.transferSize===0).length,assets:a.length}}));
+              }
+              runs.push(rows);await ctx.close();
+            }
+            const median=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)];
+            console.log('CACHE',port,JSON.stringify(files.map((file,i)=>({file,...Object.fromEntries(['ms','bytes','cached','assets'].map(k=>[k,median(runs.map(r=>r[i][k]))]))}))));
+          }
+          await browser.close();
+          EOF
+          node /tmp/perf/cache.mjs
