@@ -64,6 +64,19 @@ jobs:
             }
           }
           assert.deepEqual(originalDb.DEFAULTS,database.DEFAULTS);
+          const storage=await import('./worker/storage.js');
+          const storageNames=["v71B2Auth","v71GalleryPut","v71GalleryDelete","v71MediaCopy","v71B2Put","v71B2Get","v71B2Delete","attachmentPut","attachmentGet","attachmentDelete","storageBudget","storageB2","storageGithub","storageCached","storageReport","STORAGE_QUOTAS"];
+          const originalStorage=new Function(old.match(/^var GH_(?:OWNER|REPO|BRANCH) = .*;$/gm).join('\n')+part('async function v71B2Auth(','var COOKIE')+'return {'+storageNames.join(',')+'}')();
+          assert.deepEqual(originalStorage.STORAGE_QUOTAS,storage.STORAGE_QUOTAS);
+          for(const used of [0,79,80,94,95,99,100,101]){assert.deepEqual(originalStorage.storageBudget(used,100),storage.storageBudget(used,100));console.log('PASS storageBudget',used);}
+          for(const used of [-1,0.5,NaN]){assert.throws(()=>storage.storageBudget(used,100),/Invalid storage size/);assert.throws(()=>originalStorage.storageBudget(used,100),/Invalid storage size/);}
+          const savedFetch=globalThis.fetch;
+          try {
+            for(const name of ['v71B2Auth','storageB2','storageGithub']){
+              const run=async obj=>{const calls=[];globalThis.fetch=async (url,opts)=>{calls.push([String(url),opts]);return new Response('{"message":"mock failure"}',{status:503});};let result;try{result=await obj[name]({});}catch(e){result={error:e.message};}return {calls,result};};
+              assert.deepEqual(await run(originalStorage),await run(storage));console.log('PASS storage mock',name);
+            }
+          } finally {globalThis.fetch=savedFetch;}
           assert.equal(typeof worker.fetch,'function');
           EOF
           npx --yes wrangler@3.90.0 deploy worker.js --config wrangler.jsonc --dry-run --outdir /tmp/phase5-bundle
