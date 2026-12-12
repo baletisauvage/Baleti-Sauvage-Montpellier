@@ -1,0 +1,42 @@
+name: Phase 5 - module verification
+on:
+  push:
+    branches: [refactor-worker-phase5]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          git show f6d7a4bf5fff53a7fc91a798b76d3cc45120c671:worker.js > /tmp/old-worker.mjs
+          node --experimental-default-type=module --input-type=module <<'EOF'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          import * as http from './worker/http.js';
+          import * as validation from './worker/validation.js';
+          import worker from './worker.js';
+          const old=fs.readFileSync('/tmp/old-worker.mjs','utf8');
+          const names=['validHttpUrl','cleanLinks','validEmail','normalizePhone','coordsOK'];
+          const part=(a,b)=>old.slice(old.indexOf(a),old.indexOf(b));
+          const before=new Function(part('var __defProp','var API_ORIGIN')+old.match(/^var SITE = .*;$/m)[0]+'\n'+part('var headers =','function safe(')+part('function validHttpUrl(','function b64(')+part('function validEmail(','async function contacts(')+'return {headers,json,apiError,'+names.join(',')+'}')();
+          const after={...http,...validation};
+          for(const [name,args] of [['validEmail',['a@b.fr']],['validEmail',['x']],['normalizePhone',['+33612345678']],['normalizePhone',['123']],['coordsOK',[43,3]],['coordsOK',[null,3]],['validHttpUrl',['https://example.org']],['validHttpUrl',['javascript:alert(1)']],['cleanLinks',[[{title:' test ',url:'https://example.org'}]]],['headers',[{X:'a'}]]]){
+            assert.deepEqual(before[name](...args),after[name](...args));console.log('PASS',name);
+          }
+          for(const status of [200,400,401,500]){
+            for(const name of ['json','apiError']){
+              const x=name==='json'?before.json({ok:false,error:'x'},status):before.apiError(before.json,'x',status);
+              const y=name==='json'?after.json({ok:false,error:'x'},status):after.apiError(after.json,'x',status);
+              assert.equal(x.status,y.status);assert.deepEqual([...x.headers],[...y.headers]);assert.equal(await x.text(),await y.text());console.log('PASS',name,status);
+            }
+          }
+          assert.equal(typeof worker.fetch,'function');
+          EOF
+          npx --yes wrangler@3.90.0 deploy worker.js --config wrangler.jsonc --dry-run --outdir /tmp/phase5-bundle

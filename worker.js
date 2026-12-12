@@ -1,10 +1,13 @@
+import { SITE, headers, json, apiError } from "./worker/http.js";
+import { validHttpUrl, cleanLinks, validEmail, normalizePhone, coordsOK } from "./worker/validation.js";
+
 var __defProp = Object.defineProperty;
 
 var __name = (target, value) =>
   __defProp(target, "name", { value, configurable: true });
 
 var API_ORIGIN = "https://baleti-sauvage.baletisauvage.workers.dev";
-var SITE = "https://baletisauvage.github.io";
+
 
 async function v71B2Auth(env) {
   const a = await fetch(
@@ -602,34 +605,6 @@ var DEFAULTS = {
   links: [],
 };
 
-var headers = /* @__PURE__ */ __name(
-  (x = {}) => ({
-    "Access-Control-Allow-Origin": SITE,
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, X-Admin-Token",
-    "Access-Control-Allow-Credentials": "true",
-    ...x,
-  }),
-  "headers",
-);
-
-var json = /* @__PURE__ */ __name(
-  (d, s = 200, x = {}) =>
-    new Response(JSON.stringify(d), {
-      status: s,
-      headers: headers({
-        "Content-Type": "application/json; charset=utf-8",
-        "Cache-Control": "no-store",
-        ...x,
-      }),
-    }),
-  "json",
-);
-
-function apiError(respond, error, status) {
-  return respond({ ok: false, error }, status);
-}
-
 function safe(a, b) {
   a = String(a || "");
 
@@ -919,38 +894,6 @@ async function fail(env, k) {
 }
 
 __name(fail, "fail");
-
-function validHttpUrl(value) {
-  try {
-    const u = new URL(value);
-    return (
-      (u.protocol === "http:" || u.protocol === "https:") &&
-      !!u.hostname &&
-      !u.username &&
-      !u.password
-    );
-  } catch {
-    return false;
-  }
-}
-
-function cleanLinks(v) {
-  return Array.isArray(v)
-    ? v
-        .slice(0, 50)
-        .map((x) => ({
-          title: String(x?.title || "")
-            .trim()
-            .slice(0, 120),
-          url: String(x?.url || "")
-            .trim()
-            .slice(0, 1e3),
-        }))
-        .filter((x) => x.title && /^https?:\/\//i.test(x.url))
-    : [];
-}
-
-__name(cleanLinks, "cleanLinks");
 
 function b64(a) {
   let s = "";
@@ -1542,28 +1485,6 @@ async function uploadPaper(req, env) {
 __name(uploadPaper, "uploadPaper");
 
 // Phase 1: contacts, multipart messages and private R2 attachments.
-function validEmail(v) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && v.length <= 254;
-}
-function normalizePhone(v) {
-  let n = String(v || "").replace(/[\s.()-]/g, "");
-  if (/^\+33[1-9]\d{8}$/.test(n)) n = "0" + n.slice(3);
-  return /^0[1-9]\d{8}$/.test(n) ? n : "";
-}
-function coordsOK(lat, lng) {
-  return (
-    lat !== null &&
-    lat !== undefined &&
-    lat !== "" &&
-    lng !== null &&
-    lng !== undefined &&
-    lng !== "" &&
-    Number.isFinite(Number(lat)) &&
-    Number.isFinite(Number(lng)) &&
-    Math.abs(Number(lat)) <= 90 &&
-    Math.abs(Number(lng)) <= 180
-  );
-}
 async function contacts(DB) {
   return (
     (
