@@ -25,7 +25,18 @@ jobs:
           import prettier from 'prettier';
           import {parse as js} from 'acorn';
           import {parse as html} from 'parse5';
-          const clean = x => JSON.parse(JSON.stringify(x,(k,v)=>['start','end','raw','loc'].includes(k)?undefined:typeof v==='bigint'?String(v):v));
+          function clean(x){
+            if(Array.isArray(x)) return x.map(clean);
+            if(!x||typeof x!=='object') return typeof x==='bigint'?String(x):x;
+            const o={};
+            for(const [k,v] of Object.entries(x)){
+              if(['start','end','loc'].includes(k)||(k==='raw'&&x.type==='Literal'))continue;
+              if(k==='body'&&Array.isArray(v)&&['Program','BlockStatement','StaticBlock'].includes(x.type))o[k]=v.filter(n=>n.type!=='EmptyStatement').map(clean);
+              else if(k==='key'&&!x.computed&&['Property','MethodDefinition','PropertyDefinition'].includes(x.type)&&v.type==='Identifier')o[k]={type:'Literal',value:v.name};
+              else o[k]=clean(v);
+            }
+            return o;
+          }
           const ast = (s,sourceType='script')=>clean(js(s,{ecmaVersion:'latest',sourceType}));
           function tree(s){
             const scripts=[];
