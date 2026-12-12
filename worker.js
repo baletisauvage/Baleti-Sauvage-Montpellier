@@ -626,6 +626,10 @@ var json = /* @__PURE__ */ __name(
   "json",
 );
 
+function apiError(respond, error, status) {
+  return respond({ ok: false, error }, status);
+}
+
 function safe(a, b) {
   a = String(a || "");
 
@@ -1693,7 +1697,7 @@ async function forumRoute(request, env, isAdmin) {
     ttl = 72 * 60 * 60 * 1000;
   const origin = request.headers.get("Origin");
   if (origin && origin !== "https://baletisauvage.github.io")
-    return respond({ ok: false, error: "Origine non autorisée" }, 403);
+    return apiError(respond, "Origine non autorisée", 403);
   if (request.method === "OPTIONS")
     return new Response(null, {
       status: 204,
@@ -1714,15 +1718,15 @@ async function forumRoute(request, env, isAdmin) {
   if (request.method === "POST" && p === "/api/forum") {
     const raw = await request.text();
     if (raw.length > 1600)
-      return respond({ ok: false, error: "Message trop long" }, 413);
+      return apiError(respond, "Message trop long", 413);
     let data;
     try {
       data = JSON.parse(raw);
     } catch {
-      return respond({ ok: false, error: "JSON invalide" }, 400);
+      return apiError(respond, "JSON invalide", 400);
     }
     if (!data || typeof data !== "object" || Array.isArray(data))
-      return respond({ ok: false, error: "Message invalide" }, 400);
+      return apiError(respond, "Message invalide", 400);
     const nickname = String(data.nickname || "").trim(),
       body = String(data.body || "").trim(),
       parent = String(data.parent_id || "");
@@ -1734,14 +1738,14 @@ async function forumRoute(request, env, isAdmin) {
       /[<>]/.test(nickname) ||
       /[\u0000-\u001f\u007f]/.test(nickname)
     )
-      return respond({ ok: false, error: "Pseudo ou message invalide" }, 400);
+      return apiError(respond, "Pseudo ou message invalide", 400);
     if (parent) {
       const row = await env.DB.prepare(
         "SELECT id FROM forum_posts WHERE id=? AND hidden=0 AND expires_at>? AND parent_id IS NULL",
       )
         .bind(parent, now)
         .first();
-      if (!row) return respond({ ok: false, error: "Discussion expirée" }, 404);
+      if (!row) return apiError(respond, "Discussion expirée", 404);
     }
     const expiry = parent
       ? (
@@ -1760,7 +1764,7 @@ async function forumRoute(request, env, isAdmin) {
   }
   if (request.method === "GET" && p === "/api/forum/admin") {
     if (!(await isAdmin(request, env)))
-      return respond({ ok: false, error: "Accès refusé" }, 403);
+      return apiError(respond, "Accès refusé", 403);
     const rows = await env.DB.prepare(
       "SELECT id,parent_id,nickname,body,created_at,expires_at,hidden FROM forum_posts ORDER BY created_at DESC LIMIT 200",
     ).all();
@@ -1768,20 +1772,20 @@ async function forumRoute(request, env, isAdmin) {
   }
   if (request.method === "POST" && p === "/api/forum/moderate") {
     if (!(await isAdmin(request, env)))
-      return respond({ ok: false, error: "Accès refusé" }, 403);
+      return apiError(respond, "Accès refusé", 403);
     const raw = await request.text();
     if (raw.length > 500)
-      return respond({ ok: false, error: "Requête trop longue" }, 413);
+      return apiError(respond, "Requête trop longue", 413);
     let data;
     try {
       data = JSON.parse(raw);
     } catch {
-      return respond({ ok: false, error: "JSON invalide" }, 400);
+      return apiError(respond, "JSON invalide", 400);
     }
     if (!data || typeof data !== "object" || Array.isArray(data))
-      return respond({ ok: false, error: "Requête invalide" }, 400);
+      return apiError(respond, "Requête invalide", 400);
     if (!/^[0-9a-f-]{36}$/.test(String(data.id || "")))
-      return respond({ ok: false, error: "Identifiant invalide" }, 400);
+      return apiError(respond, "Identifiant invalide", 400);
     await env.DB.prepare(
       "UPDATE forum_posts SET hidden=1 WHERE id=? OR parent_id=?",
     )
@@ -1789,7 +1793,7 @@ async function forumRoute(request, env, isAdmin) {
       .run();
     return respond({ ok: true });
   }
-  return respond({ ok: false, error: "Méthode inconnue" }, 405);
+  return apiError(respond, "Méthode inconnue", 405);
 }
 
 var worker_default = {
@@ -1809,10 +1813,7 @@ var worker_default = {
         if (result) return result;
       } catch (error) {
         console.error("Forum API error", error);
-        return json(
-          { ok: false, error: "Forum temporairement indisponible" },
-          500,
-        );
+        return apiError(json, "Forum temporairement indisponible", 500);
       }
     }
 
@@ -1843,12 +1844,12 @@ var worker_default = {
           origin === url.origin
         )
       )
-        return json({ ok: false, error: "Origine non autorisée" }, 403);
+        return apiError(json, "Origine non autorisée", 403);
     }
 
     try {
       if (!env.DB)
-        return json({ ok: false, error: "Base D1 non connect\xE9e" }, 500);
+        return apiError(json, "Base D1 non connect\xE9e", 500);
 
       const url = new URL(request.url);
       const p = url.pathname;
@@ -1929,14 +1930,14 @@ var worker_default = {
           !["photos", "videos", "papiers"].includes(kind) ||
           !/^[a-zA-Z0-9_.-]{1,180}$/.test(file || "")
         )
-          return json({ ok: false, error: "Fichier invalide" }, 400);
+          return apiError(json, "Fichier invalide", 400);
         const indexed = await env.DB.prepare(
           "SELECT b2_file_id,b2_file_name,mime_type FROM b2_file_index WHERE logical_key=?",
         )
           .bind("media:" + kind + ":" + file)
           .first();
         if (!indexed || indexed.b2_file_name !== "media/" + kind + "/" + file)
-          return json({ ok: false, error: "Fichier absent de B2" }, 404);
+          return apiError(json, "Fichier absent de B2", 404);
         const manifestPath =
           kind === "photos"
             ? PHOTO_MANIFEST
@@ -1949,10 +1950,7 @@ var worker_default = {
             (x) => x && x.fichier === file && x.visible !== false,
           )
         )
-          return json(
-            { ok: false, error: "Fichier non publié dans la galerie V7.1" },
-            404,
-          );
+          return apiError(json, "Fichier non publié dans la galerie V7.1", 404);
         const auth = await v71B2Auth(env);
         const h = { Authorization: auth.token };
         const range = request.headers.get("Range");
@@ -2025,7 +2023,7 @@ var worker_default = {
 
       if (p === "/api/express/identify" && request.method === "POST") {
         if (await publicRateLimited(request, env, "express-identify", 30))
-          return json({ ok: false, error: "Trop de tentatives." }, 429);
+          return apiError(json, "Trop de tentatives.", 429);
         const b = await request.json(),
           value = String(b.contact || "")
             .trim()
@@ -2039,21 +2037,18 @@ var worker_default = {
           .bind(value, normalized)
           .first();
         if (!found)
-          return json({ ok: false, error: "Contact actif introuvable." }, 404);
+          return apiError(json, "Contact actif introuvable.", 404);
         return json({ ok: true, prenom: found.prenom });
       }
       if (p === "/api/messages" && request.method === "POST") {
         if (await publicRateLimited(request, env, "messages", 100))
-          return json(
-            { ok: false, error: "Trop d’envois. Réessaie dans une heure." },
-            429,
-          );
+          return apiError(json, "Trop d’envois. Réessaie dans une heure.", 429);
         const ct = request.headers.get("Content-Type") || "";
         if (
           Number(request.headers.get("Content-Length") || 0) >
           51 * 1024 * 1024
         )
-          return json({ ok: false, error: "Envoi trop volumineux" }, 413);
+          return apiError(json, "Envoi trop volumineux", 413);
         // Parse multipart directly instead of buffering and copying the entire video twice.
         // Cloudflare's request size cap and the per-file check below remain in force.
         const b = ct.includes("multipart/form-data")
@@ -2089,14 +2084,7 @@ var worker_default = {
           );
         }
         if (!express && !validMessageContact(contact))
-          return json(
-            {
-              ok: false,
-              error:
-                "Veuillez saisir une adresse e-mail ou un numéro de téléphone valide.",
-            },
-            400,
-          );
+          return apiError(json, "Veuillez saisir une adresse e-mail ou un numéro de téléphone valide.", 400);
         if (express) {
           const value = contact;
           const normalized = value
@@ -2108,19 +2096,16 @@ var worker_default = {
             .bind(value, normalized)
             .first();
           if (!found)
-            return json({ ok: false, error: "Contact non actif." }, 403);
+            return apiError(json, "Contact non actif.", 403);
           prenom = String(found.prenom || "Contact").slice(0, 60);
           if (
             !get("attachment") ||
             typeof get("attachment") !== "object" ||
             !get("attachment").size
           )
-            return json({ ok: false, error: "Ajoute un fichier." }, 400);
+            return apiError(json, "Ajoute un fichier.", 400);
         } else if (!prenom || !message)
-          return json(
-            { ok: false, error: "Prénom et message obligatoires." },
-            400,
-          );
+          return apiError(json, "Prénom et message obligatoires.", 400);
         const file = get("attachment");
         let fileId = null,
           fileName = null,
@@ -2142,10 +2127,7 @@ var worker_default = {
               400,
             );
           if (!env.B2_KEY_ID || !env.B2_APPLICATION_KEY || !env.B2_BUCKET_ID)
-            return json(
-              { ok: false, error: "Stockage B2 non configuré." },
-              503,
-            );
+            return apiError(json, "Stockage B2 non configuré.", 503);
           fileId = crypto.randomUUID();
           fileName = String(file.name || "fichier")
             .replace(/[\/\\\x00-\x1f]/g, "_")
@@ -2154,13 +2136,7 @@ var worker_default = {
           fileSize = file.size;
           const fileBytes = await file.arrayBuffer();
           if (!validFileSignature(file, fileBytes))
-            return json(
-              {
-                ok: false,
-                error: "Le contenu du fichier ne correspond pas à son format.",
-              },
-              400,
-            );
+            return apiError(json, "Le contenu du fichier ne correspond pas à son format.", 400);
           await attachmentPut(env, fileId, fileBytes);
         }
         try {
@@ -2192,21 +2168,11 @@ var worker_default = {
       // Explicit direct-consent mode; email confirmation remains the default.
       if (p === "/api/contacts" && request.method === "POST") {
         if (await publicRateLimited(request, env, "contacts"))
-          return json(
-            { ok: false, error: "Trop de demandes. Réessaie dans une heure." },
-            429,
-          );
+          return apiError(json, "Trop de demandes. Réessaie dans une heure.", 429);
         const b = await request.json(),
           c = contactPayload(b);
         if (!c || b.consent !== true)
-          return json(
-            {
-              ok: false,
-              error:
-                "Prénom et au moins un e-mail ou téléphone valide obligatoires.",
-            },
-            400,
-          );
+          return apiError(json, "Prénom et au moins un e-mail ou téléphone valide obligatoires.", 400);
         const exists = await env.DB.prepare(
           "SELECT id,approval_status FROM contacts WHERE (email<>'' AND email=?) OR (telephone<>'' AND telephone=?) ORDER BY id DESC LIMIT 1",
         )
@@ -2306,16 +2272,13 @@ var worker_default = {
       // Phase 8: email-confirmed unsubscribe. Never deactivate by a bare email/phone.
       if (p === "/api/contacts/unsubscribe" && request.method === "POST") {
         if (await publicRateLimited(request, env, "unsubscribe"))
-          return json(
-            { ok: false, error: "Trop de demandes. Réessaie plus tard." },
-            429,
-          );
+          return apiError(json, "Trop de demandes. Réessaie plus tard.", 429);
         const b = await request.json();
         const email = String(b.email || "")
           .trim()
           .toLowerCase();
         if (!validEmail(email))
-          return json({ ok: false, error: "Adresse email invalide" }, 400);
+          return apiError(json, "Adresse email invalide", 400);
         if (
           env.CONTACT_OPTIN_MODE === "direct" &&
           (!env.RESEND_API_KEY || !env.UNSUBSCRIBE_FROM_EMAIL)
@@ -2338,13 +2301,7 @@ var worker_default = {
         }
         // A mail provider is required; never promise an email that cannot be delivered.
         if (!env.RESEND_API_KEY || !env.UNSUBSCRIBE_FROM_EMAIL)
-          return json(
-            {
-              ok: false,
-              error: "Confirmation par email indisponible pour le moment.",
-            },
-            503,
-          );
+          return apiError(json, "Confirmation par email indisponible pour le moment.", 503);
         const existing = await env.DB.prepare(
           "SELECT id FROM contacts WHERE email=? AND active=1 LIMIT 1",
         )
@@ -2390,13 +2347,7 @@ var worker_default = {
             )
               .bind(tokenHash)
               .run();
-            return json(
-              {
-                ok: false,
-                error: "Impossible d’envoyer la confirmation actuellement.",
-              },
-              503,
-            );
+            return apiError(json, "Impossible d’envoyer la confirmation actuellement.", 503);
           }
           if (!mail.ok) {
             await env.DB.prepare(
@@ -2404,13 +2355,7 @@ var worker_default = {
             )
               .bind(tokenHash)
               .run();
-            return json(
-              {
-                ok: false,
-                error: "Impossible d'envoyer la confirmation actuellement.",
-              },
-              503,
-            );
+            return apiError(json, "Impossible d'envoyer la confirmation actuellement.", 503);
           }
           try {
             await env.DB.prepare(
@@ -2664,13 +2609,13 @@ var worker_default = {
       if (p === "/api/published/file" && request.method === "GET") {
         const id = new URL(request.url).searchParams.get("id") || "";
         if (!/^[a-f0-9-]{36}$/.test(id))
-          return json({ ok: false, error: "Fichier invalide" }, 400);
+          return apiError(json, "Fichier invalide", 400);
         const m = await env.DB.prepare(
           "SELECT id,media_type,original_name FROM published_attachments WHERE id=?",
         )
           .bind(id)
           .first();
-        if (!m) return json({ ok: false, error: "Fichier introuvable" }, 404);
+        if (!m) return apiError(json, "Fichier introuvable", 404);
         const bytes = await attachmentGet(env, "published/" + id);
         const safeType =
           /^(image\/(jpeg|png|webp)|video\/(mp4|webm|quicktime)|application\/pdf|text\/plain)$/.test(
@@ -2692,21 +2637,15 @@ var worker_default = {
       if (p === "/api/login" && request.method === "POST") {
         const k = await rateKey(request, env);
         if (await blocked(env, k))
-          return json(
-            {
-              ok: false,
-              error: "Trop de tentatives. Réessaie dans quelques minutes.",
-            },
-            429,
-          );
+          return apiError(json, "Trop de tentatives. Réessaie dans quelques minutes.", 429);
         const rawLogin = await request.text();
         if (rawLogin.length > 1024)
-          return json({ ok: false, error: "Requête trop longue" }, 413);
+          return apiError(json, "Requête trop longue", 413);
         let b;
         try {
           b = JSON.parse(rawLogin);
         } catch {
-          return json({ ok: false, error: "Requête invalide" }, 400);
+          return apiError(json, "Requête invalide", 400);
         }
         if (
           !b ||
@@ -2715,21 +2654,15 @@ var worker_default = {
           typeof b.password !== "string" ||
           b.password.length > 256
         )
-          return json({ ok: false, error: "Requête invalide" }, 400);
+          return apiError(json, "Requête invalide", 400);
 
         if (await blocked(env, k))
-          return json(
-            {
-              ok: false,
-              error: "Trop de tentatives. R\xE9essaie dans quelques minutes.",
-            },
-            429,
-          );
+          return apiError(json, "Trop de tentatives. R\xE9essaie dans quelques minutes.", 429);
 
         if (!env.ADMIN_PASSWORD || !safe(b.password, env.ADMIN_PASSWORD)) {
           await fail(env, k);
 
-          return json({ ok: false, error: "Mot de passe incorrect" }, 401);
+          return apiError(json, "Mot de passe incorrect", 401);
         }
 
         await env.DB.prepare("DELETE FROM admin_login_rate WHERE key=?")
@@ -2760,11 +2693,11 @@ var worker_default = {
           .slice(0, 7);
         const origin = request.headers.get("Origin");
         if (origin !== SITE)
-          return json({ ok: false, error: "Origine refusée" }, 403);
+          return apiError(json, "Origine refusée", 403);
         const body = await request.json().catch(() => null);
         const visitorId = body && body.visitorId;
         if (typeof visitorId !== "string" || !/^[a-f0-9]{32}$/.test(visitorId))
-          return json({ ok: false, error: "Identifiant invalide" }, 400);
+          return apiError(json, "Identifiant invalide", 400);
         // Empreinte mensuelle : aucun identifiant brut ni adresse IP en base.
         const visitorHash = await hash(
           month + ":" + visitorId + ":" + env.ADMIN_PASSWORD,
@@ -2788,7 +2721,7 @@ var worker_default = {
       }
       if (p === "/api/visits/admin" && request.method === "GET") {
         if (!(await auth(request, env)))
-          return json({ ok: false, error: "Non autorisé" }, 401);
+          return apiError(json, "Non autorisé", 401);
         const rows = await env.DB.prepare(
           "SELECT month,visits FROM site_monthly_visits ORDER BY month ASC",
         ).all();
@@ -2811,7 +2744,7 @@ var worker_default = {
       }
 
       if (!(await auth(request, env)))
-        return json({ ok: false, error: "Non autoris\xE9" }, 401);
+        return apiError(json, "Non autoris\xE9", 401);
       if (p === "/api/admin/storage" && request.method === "GET")
         return json(await storageReport(env, false));
       if (p === "/api/admin/storage/refresh" && request.method === "POST")
@@ -2821,7 +2754,7 @@ var worker_default = {
         const q = await request.json().catch(() => ({}));
         const start = Number(q.start || 0);
         if (!Number.isInteger(start) || start < 0 || start > 10000)
-          return json({ ok: false, error: "Index invalide" }, 400);
+          return apiError(json, "Index invalide", 400);
         const manifests = [
           ["photos", PHOTO_MANIFEST],
           ["videos", VIDEO_MANIFEST],
@@ -2936,7 +2869,7 @@ var worker_default = {
       if (p === "/api/admin/messages" && request.method === "GET") {
         const raw = new URL(request.url).searchParams.get("page") || "1";
         if (!/^[1-9]\d{0,5}$/.test(raw))
-          return json({ ok: false, error: "Page invalide" }, 400);
+          return apiError(json, "Page invalide", 400);
         const page = Number(raw),
           limit = 50,
           offset = (page - 1) * limit;
@@ -2993,7 +2926,7 @@ var worker_default = {
           if (
             !keys.every((k) => Object.prototype.hasOwnProperty.call(readers, k))
           )
-            return json({ ok: false, error: "Champs invalides" }, 400);
+            return apiError(json, "Champs invalides", 400);
           const entries = await Promise.all(
             keys.map(async (k) => [k, await readers[k]()]),
           );
@@ -3029,21 +2962,18 @@ var worker_default = {
         const b = await request.json(),
           id = Number(b.id);
         if (!Number.isSafeInteger(id) || id < 1)
-          return json({ ok: false, error: "Identifiant invalide" }, 400);
+          return apiError(json, "Identifiant invalide", 400);
         const m = await env.DB.prepare(
           "SELECT prenom,contact FROM messages WHERE id=?",
         )
           .bind(id)
           .first();
-        if (!m) return json({ ok: false, error: "Message introuvable" }, 404);
+        if (!m) return apiError(json, "Message introuvable", 404);
         const raw = String(m.contact || "").trim(),
           email = validEmail(raw) ? raw.toLowerCase() : "",
           phone = normalizePhone(raw.replace(/^0033/, "+33"));
         if (!email && !phone)
-          return json(
-            { ok: false, error: "Coordonnée non compatible avec les contacts" },
-            400,
-          );
+          return apiError(json, "Coordonnée non compatible avec les contacts", 400);
         const match =
           "((email<>'' AND lower(trim(email))=?) OR (telephone<>'' AND telephone=?))";
         await env.DB.prepare(
@@ -3069,13 +2999,7 @@ var worker_default = {
           .bind(email, phone)
           .first();
         if (!existing?.active)
-          return json(
-            {
-              ok: false,
-              error: "Contact existant inactif : gérer sa fiche dans CONTACTS.",
-            },
-            409,
-          );
+          return apiError(json, "Contact existant inactif : gérer sa fiche dans CONTACTS.", 409);
         return json({ ok: true, contacts: await contacts(env.DB) });
       }
       if (p === "/api/messages/treated" && request.method === "POST") {
@@ -3086,7 +3010,7 @@ var worker_default = {
           id < 1 ||
           typeof b.treated !== "boolean"
         )
-          return json({ ok: false, error: "Requête invalide" }, 400);
+          return apiError(json, "Requête invalide", 400);
         await env.DB.prepare("UPDATE messages SET treated=? WHERE id=?")
           .bind(b.treated ? 1 : 0, id)
           .run();
@@ -3096,7 +3020,7 @@ var worker_default = {
         const b = await request.json(),
           id = Number(b.id);
         if (!Number.isSafeInteger(id) || id < 1)
-          return json({ ok: false, error: "Identifiant invalide" }, 400);
+          return apiError(json, "Identifiant invalide", 400);
         await env.DB.prepare(
           "UPDATE contacts SET active=1,approval_status='approved',updated_at=CURRENT_TIMESTAMP WHERE id=? AND approval_status='pending'",
         )
@@ -3108,7 +3032,7 @@ var worker_default = {
         const b = await request.json(),
           id = Number(b.id);
         if (!Number.isSafeInteger(id) || id < 1)
-          return json({ ok: false, error: "Identifiant invalide" }, 400);
+          return apiError(json, "Identifiant invalide", 400);
         await env.DB.prepare(
           "UPDATE contacts SET active=0,approval_status='rejected',updated_at=CURRENT_TIMESTAMP WHERE id=? AND approval_status='pending'",
         )
@@ -3124,7 +3048,7 @@ var worker_default = {
           ids.length > 200 ||
           ids.some((id) => !Number.isSafeInteger(Number(id)) || Number(id) < 1)
         )
-          return json({ ok: false, error: "Identifiants invalides" }, 400);
+          return apiError(json, "Identifiants invalides", 400);
         await env.DB.batch(
           [...new Set(ids.map(Number))].map((id) =>
             env.DB.prepare(
@@ -3142,7 +3066,7 @@ var worker_default = {
           ids.length > 200 ||
           ids.some((id) => !Number.isSafeInteger(Number(id)) || Number(id) < 1)
         )
-          return json({ ok: false, error: "Identifiants invalides" }, 400);
+          return apiError(json, "Identifiants invalides", 400);
         await env.DB.batch(
           [...new Set(ids.map(Number))].map((id) =>
             env.DB.prepare("DELETE FROM contacts WHERE id=?").bind(id),
@@ -3155,17 +3079,14 @@ var worker_default = {
         const b = await request.json(),
           id = Number(b.id);
         if (!Number.isSafeInteger(id) || id < 1 || b.confirmRights !== true)
-          return json(
-            { ok: false, error: "Autorisation de publication requise" },
-            400,
-          );
+          return apiError(json, "Autorisation de publication requise", 400);
         const m = await env.DB.prepare(
           "SELECT attachment_file_id,attachment_name,attachment_type,attachment_size FROM messages WHERE id=?",
         )
           .bind(id)
           .first();
         if (!m?.attachment_file_id)
-          return json({ ok: false, error: "Pièce jointe introuvable" }, 404);
+          return apiError(json, "Pièce jointe introuvable", 404);
         const name = String(m.attachment_name || "fichier"),
           type = String(m.attachment_type || "");
         const kind = /^image\/(jpeg|png|webp)$/.test(type)
@@ -3176,7 +3097,7 @@ var worker_default = {
               ? "document"
               : null;
         if (!kind)
-          return json({ ok: false, error: "Format non publiable" }, 415);
+          return apiError(json, "Format non publiable", 415);
         if (
           Number(m.attachment_size) >
           (kind === "video" ? 50 : 8) * 1024 * 1024
@@ -3194,7 +3115,7 @@ var worker_default = {
         const title = String(b.title || name)
           .trim()
           .slice(0, 100);
-        if (!title) return json({ ok: false, error: "Titre obligatoire" }, 400);
+        if (!title) return apiError(json, "Titre obligatoire", 400);
         const existing = await env.DB.prepare(
           "SELECT id FROM published_attachments WHERE source_message_id=? AND original_name=?",
         )
@@ -3236,7 +3157,7 @@ var worker_default = {
         const b = await request.json(),
           id = String(b.id || "");
         if (!/^[a-f0-9-]{36}$/.test(id))
-          return json({ ok: false, error: "Identifiant invalide" }, 400);
+          return apiError(json, "Identifiant invalide", 400);
         const title = String(b.title || "")
             .trim()
             .slice(0, 120),
@@ -3244,16 +3165,16 @@ var worker_default = {
           credit = String(b.credit || "")
             .trim()
             .slice(0, 160);
-        if (!title) return json({ ok: false, error: "Titre obligatoire" }, 400);
+        if (!title) return apiError(json, "Titre obligatoire", 400);
         if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date))
-          return json({ ok: false, error: "Date invalide" }, 400);
+          return apiError(json, "Date invalide", 400);
         const old = await env.DB.prepare(
           "SELECT id FROM published_attachments WHERE id=?",
         )
           .bind(id)
           .first();
         if (!old)
-          return json({ ok: false, error: "Publication introuvable" }, 404);
+          return apiError(json, "Publication introuvable", 404);
         await env.DB.prepare(
           "UPDATE published_attachments SET title=?,date_media=?,credit=?,visible=?,principale=? WHERE id=?",
         )
@@ -3271,13 +3192,13 @@ var worker_default = {
       if (p === "/api/published/delete" && request.method === "POST") {
         const b = await request.json();
         if (!/^[a-f0-9-]{36}$/.test(String(b.id || "")))
-          return json({ ok: false, error: "ID invalide" }, 400);
+          return apiError(json, "ID invalide", 400);
         const m = await env.DB.prepare(
           "SELECT id FROM published_attachments WHERE id=?",
         )
           .bind(b.id)
           .first();
-        if (!m) return json({ ok: false, error: "Introuvable" }, 404);
+        if (!m) return apiError(json, "Introuvable", 404);
         await env.DB.prepare("DELETE FROM published_attachments WHERE id=?")
           .bind(b.id)
           .run();
@@ -3291,19 +3212,19 @@ var worker_default = {
       if (p === "/api/messages/attachment" && request.method === "GET") {
         const id = Number(new URL(request.url).searchParams.get("id"));
         if (!Number.isSafeInteger(id) || id < 1)
-          return json({ ok: false, error: "Identifiant invalide" }, 400);
+          return apiError(json, "Identifiant invalide", 400);
         const m = await env.DB.prepare(
           "SELECT attachment_file_id,attachment_name,attachment_type FROM messages WHERE id=?",
         )
           .bind(id)
           .first();
         if (!m?.attachment_file_id)
-          return json({ ok: false, error: "Pièce jointe introuvable" }, 404);
+          return apiError(json, "Pièce jointe introuvable", 404);
         if (!env.B2_KEY_ID || !env.B2_APPLICATION_KEY || !env.B2_BUCKET_ID)
-          return json({ ok: false, error: "Stockage B2 indisponible" }, 503);
+          return apiError(json, "Stockage B2 indisponible", 503);
         const file = await attachmentGet(env, m.attachment_file_id);
         if (!file)
-          return json({ ok: false, error: "Fichier introuvable" }, 404);
+          return apiError(json, "Fichier introuvable", 404);
         const name = String(m.attachment_name || "piece-jointe").replace(
           /["\r\n\\]/g,
           "_",
@@ -3325,7 +3246,7 @@ var worker_default = {
           b.ids.length > 200 ||
           !b.ids.every((id) => Number.isSafeInteger(id) && id > 0)
         )
-          return json({ ok: false, error: "Identifiants invalides" }, 400);
+          return apiError(json, "Identifiants invalides", 400);
         const ids = [...new Set(b.ids)];
         const statements = [];
         for (let i = 0; i < ids.length; i += 50) {
@@ -3347,7 +3268,7 @@ var worker_default = {
           id = Number(b.id);
 
         if (!Number.isSafeInteger(id) || id < 1)
-          return json({ ok: false, error: "Message introuvable." }, 400);
+          return apiError(json, "Message introuvable.", 400);
 
         await env.DB.prepare("UPDATE messages SET lu=1 WHERE id=?")
           .bind(id)
@@ -3361,30 +3282,23 @@ var worker_default = {
           id = Number(b.id);
 
         if (!Number.isSafeInteger(id) || id < 1)
-          return json({ ok: false, error: "Message introuvable." }, 400);
+          return apiError(json, "Message introuvable.", 400);
 
         const old = await env.DB.prepare(
           "SELECT attachment_file_id FROM messages WHERE id=?",
         )
           .bind(id)
           .first();
-        if (!old) return json({ ok: false, error: "Message introuvable" }, 404);
+        if (!old) return apiError(json, "Message introuvable", 404);
         // Delete the private blob first: on R2 failure, keep the D1 reference for retry.
         if (old.attachment_file_id) {
           if (!env.B2_KEY_ID || !env.B2_APPLICATION_KEY || !env.B2_BUCKET_ID)
-            return json({ ok: false, error: "Stockage B2 indisponible" }, 503);
+            return apiError(json, "Stockage B2 indisponible", 503);
           try {
             await attachmentDelete(env, old.attachment_file_id);
           } catch (error) {
             console.error("R2 attachment deletion failed", error);
-            return json(
-              {
-                ok: false,
-                error:
-                  "Suppression du fichier impossible. Message conservé, réessayez.",
-              },
-              503,
-            );
+            return apiError(json, "Suppression du fichier impossible. Message conservé, réessayez.", 503);
           }
         }
         await env.DB.prepare(
@@ -3441,7 +3355,7 @@ var worker_default = {
           !String(b.place || "").trim() ||
           !coordsOK(b.lat, b.lng)
         )
-          return json({ ok: false, error: "Programme invalide" }, 400);
+          return apiError(json, "Programme invalide", 400);
 
         const oldSettings = await settings(env.DB);
         const today = parisCivilDay();
@@ -3487,22 +3401,22 @@ var worker_default = {
           Number.isNaN(Date.parse(b.date)) ||
           new Date(b.date).toISOString().slice(0, 10) !== b.date
         )
-          return json({ ok: false, error: "Date invalide" }, 400);
+          return apiError(json, "Date invalide", 400);
         if (
           b.time != null &&
           b.time !== "" &&
           !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(b.time)
         )
-          return json({ ok: false, error: "Heure invalide" }, 400);
+          return apiError(json, "Heure invalide", 400);
         if ((b.lat == null) !== (b.lng == null))
-          return json({ ok: false, error: "Coordonnées incomplètes" }, 400);
+          return apiError(json, "Coordonnées incomplètes", 400);
         if (b.lat != null && !coordsOK(b.lat, b.lng))
-          return json({ ok: false, error: "Coordonnées invalides" }, 400);
+          return apiError(json, "Coordonnées invalides", 400);
         if (
           String(b.place || "").length > 200 ||
           String(b.comment || "").length > 2000
         )
-          return json({ ok: false, error: "Texte trop long" }, 400);
+          return apiError(json, "Texte trop long", 400);
 
         await env.DB.prepare(
           "INSERT INTO event_overrides(event_date,time,place,lat,lng,comment,cancelled,updated_at) VALUES(?,?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(event_date) DO UPDATE SET time=excluded.time,place=excluded.place,lat=excluded.lat,lng=excluded.lng,comment=excluded.comment,cancelled=excluded.cancelled,updated_at=CURRENT_TIMESTAMP",
@@ -3537,7 +3451,7 @@ var worker_default = {
           Number.isNaN(Date.parse(b.date)) ||
           new Date(b.date).toISOString().slice(0, 10) !== b.date
         )
-          return json({ ok: false, error: "Date invalide" }, 400);
+          return apiError(json, "Date invalide", 400);
         await env.DB.prepare("DELETE FROM event_overrides WHERE event_date=?")
           .bind(b.date)
           .run();
@@ -3572,14 +3486,7 @@ var worker_default = {
               !validHttpUrl(x.url),
           )
         )
-          return json(
-            {
-              ok: false,
-              error:
-                "Liste de liens invalide (maximum 50 liens, titres et URL http(s) obligatoires).",
-            },
-            400,
-          );
+          return apiError(json, "Liste de liens invalide (maximum 50 liens, titres et URL http(s) obligatoires).", 400);
         const l = cleanLinks(body.links);
 
         await save(env.DB, "links", l);
@@ -3750,7 +3657,7 @@ var worker_default = {
         const kind = String(f.get("kind") || "");
         const file = f.get("file");
         if (!["photos", "videos", "papiers"].includes(kind) || !file?.size)
-          return json({ ok: false, error: "Fichier manquant" }, 400);
+          return apiError(json, "Fichier manquant", 400);
         const mime =
           kind === "photos"
             ? "image/jpeg"
@@ -3773,10 +3680,7 @@ var worker_default = {
           );
         const bytes = await file.arrayBuffer();
         if (kind !== "videos" && !validFileSignature(file, bytes))
-          return json(
-            { ok: false, error: "Signature de fichier invalide" },
-            400,
-          );
+          return apiError(json, "Signature de fichier invalide", 400);
         if (kind === "videos") {
           const v = new Uint8Array(bytes);
           if (
@@ -3793,7 +3697,7 @@ var worker_default = {
               "dash",
             ].includes(String.fromCharCode(...v.slice(8, 12)))
           )
-            return json({ ok: false, error: "Fichier MP4 invalide" }, 400);
+            return apiError(json, "Fichier MP4 invalide", 400);
         }
         const ext =
           kind === "photos" ? "jpg" : kind === "videos" ? "mp4" : "pdf";
@@ -3862,13 +3766,7 @@ var worker_default = {
           !["photos", "videos", "papiers"].includes(kind) ||
           !/^v71-[a-f0-9-]{36}\.(jpg|mp4|pdf)$/.test(file)
         )
-          return json(
-            {
-              ok: false,
-              error: "Suppression limitée aux nouveaux fichiers V7.1",
-            },
-            400,
-          );
+          return apiError(json, "Suppression limitée aux nouveaux fichiers V7.1", 400);
         const path =
           kind === "photos"
             ? PHOTO_MANIFEST
@@ -3877,7 +3775,7 @@ var worker_default = {
               : PAPER_MANIFEST;
         const d = await arrayData(env, path);
         if (!d.items.some((x) => x.fichier === file))
-          return json({ ok: false, error: "Introuvable" }, 404);
+          return apiError(json, "Introuvable", 404);
         await saveArray(
           env,
           path,
@@ -3929,7 +3827,7 @@ var worker_default = {
           return main ? { ...x, principale: false } : x;
         });
 
-        if (!ok) return json({ ok: false, error: "Photo introuvable" }, 404);
+        if (!ok) return apiError(json, "Photo introuvable", 404);
 
         await savePhotos(
           env,
@@ -3949,7 +3847,7 @@ var worker_default = {
           !/^[a-zA-Z0-9_-]+\.jpg$/.test(name) ||
           !d.photos.some((x) => x.fichier === name)
         )
-          return json({ ok: false, error: "Photo invalide" }, 400);
+          return apiError(json, "Photo invalide", 400);
         // Update the manifest first: a failed manifest write must not delete a referenced file.
         const ps = d.photos.filter((x) => x.fichier !== name);
         await savePhotos(env, ps, d.file?.sha, "Retrait de la galerie");
@@ -3990,7 +3888,7 @@ var worker_default = {
             return x;
           });
 
-        if (!ok) return json({ ok: false, error: "Papier introuvable" }, 404);
+        if (!ok) return apiError(json, "Papier introuvable", 404);
 
         await savePapers(
           env,
@@ -4010,7 +3908,7 @@ var worker_default = {
           !/^[a-zA-Z0-9_-]+\.(pdf|doc|docx|odt|rtf|txt)$/i.test(name) ||
           !d.papers.some((x) => x.fichier === name)
         )
-          return json({ ok: false, error: "Document invalide" }, 400);
+          return apiError(json, "Document invalide", 400);
         // Never delete a file while its manifest entry is still present.
         const ps = d.papers.filter((x) => x.fichier !== name);
         await savePapers(env, ps, d.file?.sha, "Retrait de la galerie");
@@ -4031,16 +3929,10 @@ var worker_default = {
           id = youtubeId(b.url);
 
         if (!String(b.titre || "").trim())
-          return json(
-            { ok: false, error: "Indique le titre de la vid\xE9o." },
-            400,
-          );
+          return apiError(json, "Indique le titre de la vid\xE9o.", 400);
 
         if (!/^[A-Za-z0-9_-]{11}$/.test(id))
-          return json(
-            { ok: false, error: "Le lien YouTube n\u2019est pas reconnu." },
-            400,
-          );
+          return apiError(json, "Le lien YouTube n\u2019est pas reconnu.", 400);
 
         if (
           b.dateVideo &&
@@ -4048,7 +3940,7 @@ var worker_default = {
             Number.isNaN(Date.parse(b.dateVideo)) ||
             new Date(b.dateVideo).toISOString().slice(0, 10) !== b.dateVideo)
         )
-          return json({ ok: false, error: "Date de vid\xE9o invalide." }, 400);
+          return apiError(json, "Date de vid\xE9o invalide.", 400);
 
         const d = await videoData(env);
 
@@ -4114,7 +4006,7 @@ var worker_default = {
         });
 
         if (!found)
-          return json({ ok: false, error: "Vid\xE9o introuvable." }, 404);
+          return apiError(json, "Vid\xE9o introuvable.", 404);
 
         await saveVideos(
           env,
@@ -4136,7 +4028,7 @@ var worker_default = {
           );
 
         if (vs.length === d.videos.length)
-          return json({ ok: false, error: "Vid\xE9o introuvable." }, 404);
+          return apiError(json, "Vid\xE9o introuvable.", 404);
 
         await saveVideos(
           env,
@@ -4148,17 +4040,10 @@ var worker_default = {
         return json({ ok: true, videos: vs });
       }
 
-      return json({ ok: false, error: "Route inconnue" }, 404);
+      return apiError(json, "Route inconnue", 404);
     } catch (e) {
       if (e?.status === 409)
-        return json(
-          {
-            ok: false,
-            error:
-              "Conflit de modification GitHub. Rechargez la galerie avant de réessayer.",
-          },
-          409,
-        );
+        return apiError(json, "Conflit de modification GitHub. Rechargez la galerie avant de réessayer.", 409);
       if ([400, 413, 415].includes(e?.status))
         return json({ ok: false, error: e.message }, e.status);
       return json(
