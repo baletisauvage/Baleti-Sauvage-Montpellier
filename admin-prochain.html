@@ -341,7 +341,7 @@
       .section.page-open .public-return {
         cursor: pointer;
       }</style
-    ><link rel="stylesheet" href="admin-common.css" id="baleti-admin-ui"><script src="admin-common.js"></script><link rel="stylesheet" href="admin-subpage-badges.css" id="ba-badge-style"><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
+    ><link rel="stylesheet" href="admin-common.css" id="baleti-admin-ui"><script src="admin-common.js?v=phase4-1"></script><link rel="stylesheet" href="admin-subpage-badges.css" id="ba-badge-style"><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
   ><body
     ><main class="wrap"
       ><section class="card" id="login"
@@ -423,16 +423,7 @@
       const API = "https://baleti-sauvage.baletisauvage.workers.dev",
         $ = (id) => document.getElementById(id);
       async function call(p, o = {}) {
-        const r = await fetch(API + p, { credentials: "include", ...o }),
-          t = await r.text();
-        let j;
-        try {
-          j = JSON.parse(t);
-        } catch {
-          throw Error("Réponse Worker invalide");
-        }
-        if (!r.ok) throw Error(j.error || j.detail || "HTTP " + r.status);
-        return j;
+        return window.baletiApi(API + p, o, {"detail":true});
       }
       const post = (p, b) =>
         call(p, {

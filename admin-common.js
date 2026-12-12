@@ -36,3 +36,21 @@
           d.showModal();
         });
       };
+window.baletiApi = async function (url, options = {}, policy = {}) {
+  const r = await fetch(url, { credentials: "include", ...options });
+  let j;
+  if (policy.nativeJson) j = await r.json();
+  else {
+    const t = await r.text();
+    try { j = JSON.parse(t); }
+    catch { throw Error("Réponse Worker invalide"); }
+  }
+  if (policy.redirect401 && r.status === 401) {
+    location.href = "admin.html";
+    throw Error("Connexion administrateur nécessaire.");
+  }
+  if (!r.ok || (policy.checkOk === "false" && j.ok === false) ||
+      (policy.checkOk === "truthy" && !j.ok))
+    throw Error(j.error || (policy.detail && j.detail) || policy.fallback || "HTTP " + r.status);
+  return j;
+};

@@ -118,7 +118,7 @@
           font-size: 34px;
         }
       }</style
-    ><link rel="stylesheet" href="admin-common.css" id="baleti-admin-ui"><script src="admin-common.js"></script><link rel="stylesheet" href="admin-subpage-badges.css" id="ba-badge-style"><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
+    ><link rel="stylesheet" href="admin-common.css" id="baleti-admin-ui"><script src="admin-common.js?v=phase4-1"></script><link rel="stylesheet" href="admin-subpage-badges.css" id="ba-badge-style"><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
   ><body
     ><main class="wrap"
       ><a class="ba-page-back" href="admin.html">← ADMINISTRATION</a
@@ -163,21 +163,7 @@
         L = document.getElementById("list");
       let links = [];
       async function call(p, o = {}) {
-        let r = await fetch(API + p, { credentials: "include", ...o }),
-          t = await r.text(),
-          j;
-        try {
-          j = JSON.parse(t);
-        } catch {
-          throw Error("Réponse Worker invalide");
-        }
-        if (r.status === 401) {
-          location.href = "admin.html";
-          throw Error("Connexion administrateur nécessaire.");
-        }
-        if (!r.ok || j.ok === false)
-          throw Error(j.error || j.detail || "HTTP " + r.status);
-        return j;
+        return window.baletiApi(API + p, o, {"redirect401":true,"checkOk":"false","detail":true});
       }
       async function save(nextLinks, msg) {
         let j = await call("/api/links", {
