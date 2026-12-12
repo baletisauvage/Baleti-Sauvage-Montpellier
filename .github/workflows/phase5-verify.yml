@@ -93,6 +93,18 @@ jobs:
               }
             }
           } finally {globalThis.fetch=savedFetch;}
+          const media=await import('./worker/media.js');
+          const mediaNames=["cleanPhoto","photoPublic","photoData","savePhotos","youtubeId","cleanVideo","videoData","saveVideos","chronologicalMedia","cleanPaper","paperPublic","paperData","savePapers","uploadAndIndex","cleanupGithubQueue"];
+          const originalMedia=new Function(part('var __defProp','var API_ORIGIN')+old.match(/^var (?:API_ORIGIN|GH_BRANCH|(?:PHOTO|VIDEO|PAPER)_MANIFEST) = .*;$/gm).join('\n')+part('function cleanPhoto(','// Phase 34:')+'return {'+mediaNames.join(',')+'}')();
+          for(const name of ['cleanPhoto','photoPublic','cleanVideo','cleanPaper','paperPublic']){
+            for(const item of [{},{fichier:'a b.jpg',titre:' Balèti ',visible:false,youtubeId:'abcdefghijk',taille:123},{fichier:'test.pdf',principale:true,datePhoto:'2026-12-12'}]){
+              assert.deepEqual(originalMedia[name](item),media[name](item));console.log('PASS media',name);
+            }
+          }
+          for(const url of ['abcdefghijk','https://youtu.be/abcdefghijk','https://www.youtube.com/watch?v=abcdefghijk','invalid']){assert.equal(originalMedia.youtubeId(url),media.youtubeId(url));console.log('PASS youtubeId');}
+          const items=[{datePhoto:'2026-01-01'},{datePhoto:'2025-01-01'},{ajouteLe:'2026-12-12'}];
+          assert.deepEqual(originalMedia.chronologicalMedia(structuredClone(items),'datePhoto'),media.chronologicalMedia(structuredClone(items),'datePhoto'));
+          console.log('PASS chronologicalMedia');
           assert.equal(typeof worker.fetch,'function');
           EOF
           npx --yes wrangler@3.90.0 deploy worker.js --config wrangler.jsonc --dry-run --outdir /tmp/phase5-bundle
