@@ -261,7 +261,7 @@
         background: #17130d;
         color: #f4f0e7;
       }</style
-    ><link rel="stylesheet" href="admin-common.css" id="baleti-admin-ui"><script src="admin-common.js"></script><link rel="stylesheet" href="admin-subpage-badges.css" id="ba-badge-style"><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
+    ><link rel="stylesheet" href="admin-common.css" id="baleti-admin-ui"><script src="admin-common.js?v=phase4-1"></script><link rel="stylesheet" href="admin-subpage-badges.css" id="ba-badge-style"><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
   ><body
     ><main class="wrap"
       ><section class="card"
@@ -353,21 +353,7 @@
         .querySelectorAll("[data-view]")
         .forEach((b) => (b.onclick = () => view(b.dataset.view)));
       async function req(path, opt = {}) {
-        const r = await fetch(API + path, { credentials: "include", ...opt }),
-          t = await r.text();
-        let j;
-        try {
-          j = JSON.parse(t);
-        } catch {
-          throw Error("Réponse Worker invalide");
-        }
-        if (r.status === 401) {
-          location.href = "admin.html";
-          throw Error("Connexion administrateur nécessaire.");
-        }
-        if (!r.ok || j.ok === false)
-          throw Error(j.error || j.detail || "HTTP " + r.status);
-        return j;
+        return window.baletiApi(API + path, opt, {"redirect401":true,"checkOk":"false","detail":true});
       }
       function photoUrl(value) {
         const url = new URL(value, API);
@@ -625,13 +611,7 @@
           }
         }
         async function call(path, options = {}) {
-          const r = await fetch(api + path, {
-            credentials: "include",
-            ...options,
-          });
-          const d = await r.json();
-          if (!r.ok || d.ok === false) throw Error(d.error || "Erreur serveur");
-          return d;
+          return window.baletiApi(api + path, options, {"nativeJson":true,"checkOk":"false","fallback":"Erreur serveur"});
         }
 
         window.__mergePublishedGallery = () => {

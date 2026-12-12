@@ -97,7 +97,7 @@
       .bulkbar button:disabled {
         background: #777;
       }</style
-    ><link rel="stylesheet" href="admin-common.css" id="baleti-admin-ui"><script src="admin-common.js"></script><link rel="stylesheet" href="admin-subpage-badges.css" id="ba-badge-style"><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
+    ><link rel="stylesheet" href="admin-common.css" id="baleti-admin-ui"><script src="admin-common.js?v=phase4-1"></script><link rel="stylesheet" href="admin-subpage-badges.css" id="ba-badge-style"><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
   ><body
     ><main class="wrap"
       ><a class="ba-page-back" href="admin.html">← ADMINISTRATION</a
@@ -194,14 +194,7 @@
         }
       };
       async function api(path, options = {}) {
-        const r = await fetch(API + path, {
-          credentials: "include",
-          ...options,
-          headers: { ...(options.headers || {}) },
-        });
-        const j = await r.json();
-        if (!r.ok || !j.ok) throw Error(j.error || "Erreur serveur");
-        return j;
+        return window.baletiApi(API + path, { ...options, headers: { ...(options.headers || {}) } }, {"nativeJson":true,"checkOk":"truthy","fallback":"Erreur serveur"});
       }
       function element(tag, value) {
         const e = document.createElement(tag);

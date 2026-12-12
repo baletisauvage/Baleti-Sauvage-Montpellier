@@ -228,7 +228,7 @@
         margin: 0 !important;
         padding: 0 !important;
       }</style
-    ><link rel="stylesheet" href="admin-common.css" id="baleti-admin-ui"><script src="admin-common.js"></script><link rel="stylesheet" href="admin-subpage-badges.css" id="ba-badge-style"><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
+    ><link rel="stylesheet" href="admin-common.css" id="baleti-admin-ui"><script src="admin-common.js?v=phase4-1"></script><link rel="stylesheet" href="admin-subpage-badges.css" id="ba-badge-style"><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
   ><body
     ><main class="wrap"
       ><section class="card"
@@ -324,25 +324,7 @@
         $ = (x) => document.getElementById(x);
       let videos = [];
       async function call(p, b) {
-        const r = await fetch(API + p, {
-            method: b ? "POST" : "GET",
-            credentials: "include",
-            headers: b ? { "Content-Type": "application/json" } : {},
-            body: b ? JSON.stringify(b) : null,
-          }),
-          t = await r.text();
-        let j;
-        try {
-          j = JSON.parse(t);
-        } catch {
-          throw Error("Réponse Worker invalide");
-        }
-        if (r.status === 401) {
-          location.href = "admin.html";
-          throw Error("Connexion administrateur nécessaire.");
-        }
-        if (!r.ok) throw Error(j.error || j.detail || "HTTP " + r.status);
-        return j;
+        return window.baletiApi(API + p, { method: b ? "POST" : "GET", headers: b ? { "Content-Type": "application/json" } : {}, body: b ? JSON.stringify(b) : null }, {"redirect401":true,"detail":true});
       }
       function esc(s) {
         return String(s ?? "").replace(
@@ -641,13 +623,7 @@
           }
         }
         async function call(path, options = {}) {
-          const r = await fetch(api + path, {
-            credentials: "include",
-            ...options,
-          });
-          const d = await r.json();
-          if (!r.ok || d.ok === false) throw Error(d.error || "Erreur serveur");
-          return d;
+          return window.baletiApi(api + path, options, {"nativeJson":true,"checkOk":"false","fallback":"Erreur serveur"});
         }
         function field(form, label, value, type = "text") {
           const wrap = document.createElement("label");

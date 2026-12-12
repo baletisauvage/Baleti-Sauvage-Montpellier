@@ -403,7 +403,7 @@
         outline: 2px solid #8b6329;
         outline-offset: 2px;
       }</style
-    ><link rel="stylesheet" href="admin-common.css" id="baleti-admin-ui"><script src="admin-common.js"></script><link rel="stylesheet" href="admin-subpage-badges.css" id="ba-badge-style"><style>
+    ><link rel="stylesheet" href="admin-common.css" id="baleti-admin-ui"><script src="admin-common.js?v=phase4-1"></script><link rel="stylesheet" href="admin-subpage-badges.css" id="ba-badge-style"><style>
       .inbox-tools label {
         display: block;
         font-size: 13px;
@@ -872,21 +872,7 @@
       document.getElementById("bulkDelete").onclick = () =>
         bulkAction("delete");
       async function call(p, o = {}) {
-        const r = await fetch(API + p, { credentials: "include", ...o }),
-          t = await r.text();
-        let j;
-        try {
-          j = JSON.parse(t);
-        } catch {
-          throw Error("Réponse Worker invalide");
-        }
-        if (r.status === 401) {
-          location.href = "admin.html";
-          throw Error("Connexion administrateur nécessaire.");
-        }
-        if (!r.ok || j.ok === false)
-          throw Error(j.error || j.detail || "HTTP " + r.status);
-        return j;
+        return window.baletiApi(API + p, o, {"redirect401":true,"checkOk":"false","detail":true});
       }
       const post = (p, b) =>
         call(p, {
