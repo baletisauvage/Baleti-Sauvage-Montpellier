@@ -1,49 +1,1380 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vidéos — Administration Balèti Sauvage</title><style>*{box-sizing:border-box}body{margin:0;background:#f4f0e7;color:#17130d;font-family:Arial,sans-serif}.wrap{width:min(920px,92vw);margin:42px auto 80px}.card{background:transparent;border:0;border-top:1px solid #17130d;padding:26px 0;margin:0}h1,h2{font-family:Georgia,serif;font-weight:500;margin-top:0}h1{font-size:42px}h2{font-size:27px;margin-top:30px}label{display:block;font-size:14px;margin-top:12px}input,button{width:100%;padding:10px 2px;margin:3px 0 10px;border:0;border-bottom:1px solid #17130d;border-radius:0;background:transparent;color:#17130d;font-size:15px}input:focus{outline:0;border-bottom-width:2px}button{width:auto;padding:9px 14px;border:1px solid #17130d;font-weight:800;cursor:pointer}.danger{border-color:#8b1d14;color:#8b1d14}.check{display:flex;gap:8px;align-items:center;margin:8px 0}.check input{width:auto;margin:0}.item{padding:18px 0;margin:0;border:0;border-top:1px solid #17130d;background:transparent}.item>strong{font-family:Georgia,serif;font-size:18px}.actions{display:flex;gap:8px}.status{padding:12px 0;border-bottom:1px solid #17130d;margin-top:18px;font-size:13px}.error{color:#8b1d14}a{color:inherit}main>.card>p:first-child a{display:block;width:max-content;padding-bottom:5px;border-bottom:1px solid #17130d;text-decoration:none;font-size:13px;font-weight:800}.video-menu{display:flex;gap:8px;margin:22px 0}.video-menu button{margin:0}.video-menu button.active{background:#17130d;color:#f4f0e7}.video-panel{display:none}.video-panel.active{display:block}[hidden]{display:none!important}.video-source{display:flex;gap:20px;flex-wrap:wrap}.video-source .check{margin:5px 0 15px}.item p button{font-weight:600;font-size:13px;padding:5px 9px}.status{min-height:36px}@media(max-width:600px){.wrap{width:90vw;margin-top:24px}.actions{flex-wrap:wrap}h1{font-size:34px}}.compact-gallery .item{padding:9px 0}.compact-gallery .item label{margin-top:5px}.compact-gallery .item input{padding:5px 2px;margin-bottom:4px}.compact-gallery .item .actions button{padding:6px 10px}.compact-gallery .item p{margin:6px 0}.compact-gallery .published-media-card video{max-width:280px!important;max-height:160px!important}.compact-gallery .published-media-card form{gap:4px!important}.compact-gallery details.item{padding:0}.compact-gallery details.item>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;padding:14px 6px}.compact-gallery details.item>summary::-webkit-details-marker{display:none}.compact-gallery details.item>summary:after{content:"⌄";font-size:22px}.compact-gallery details.item[open]>summary:after{content:"⌃"}.compact-gallery details.item>summary strong{font:500 18px Georgia,serif}.compact-gallery details.item .item-body{padding:0 8px 18px}.compact-gallery details.item[open]{background:#eee9df}.compact-gallery details.published-media-card{border:0!important;border-top:1px solid #17130d!important;border-radius:0!important;margin:0!important;padding:0!important}</style><style id="baleti-admin-ui">.admin-menu-grid button{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.admin-menu-grid button svg{width:19px;height:19px;flex:none}.ba-bottom{display:none}.ba-dialog{box-sizing:border-box;width:min(420px,90vw);max-height:85vh;overflow:auto;background:#f4f0e7;color:#17130d;border:1px solid #62594c;border-radius:8px;padding:24px;font:16px/1.5 Arial,sans-serif}.ba-dialog::backdrop{background:#17130d88}.ba-dialog h2{font:500 24px Georgia,serif;margin:0 0 16px}.ba-dialog p{white-space:pre-wrap;overflow-wrap:anywhere}.ba-dialog .ba-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}.ba-dialog button{width:auto;min-height:44px;margin:0;padding:10px 16px;border:1px solid #17130d;background:transparent;color:#17130d;font:700 14px Arial,sans-serif}.ba-dialog button[value=yes]{background:#9b2118;color:white;border-color:#9b2118}.ba-dialog a{display:block;color:#17130d;padding:12px 0;border-bottom:1px solid #b9b1a3;text-decoration:none}.ba-dialog :focus-visible,.ba-bottom :focus-visible{outline:2px solid #9b2118;outline-offset:2px}@media(max-width:700px){body.ba-nav-ready{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}.ba-bottom{position:fixed;z-index:900;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#f4f0e7;border-top:1px solid #62594c;padding:5px 3px calc(5px + env(safe-area-inset-bottom,0px));box-shadow:0 -3px 12px #17130d12}.ba-bottom a,.ba-bottom button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:52px;min-width:0;width:100%;margin:0;padding:4px 0;border:0;background:transparent;color:#17130d;text-decoration:none;font:600 10px Arial,sans-serif;text-transform:none;letter-spacing:0}.ba-bottom svg{width:23px;height:23px}.ba-bottom [aria-current=page]{color:#9b2118}.ba-bottom[hidden],body:has(input:focus,textarea:focus,select:focus) .ba-bottom{display:none!important}}</style><script>window.baletiConfirm=function(message){if(!window.HTMLDialogElement||!HTMLDialogElement.prototype.showModal)return Promise.resolve(window.confirm(message));return new Promise(resolve=>{if(document.querySelector('.ba-confirm[open]')){resolve(false);return}const d=document.createElement('dialog');d.className='ba-dialog ba-confirm';d.setAttribute('aria-labelledby','ba-confirm-title');d.innerHTML='<h2 id="ba-confirm-title">Confirmation</h2><p></p><form method="dialog" class="ba-actions"><button value="no" autofocus>Annuler</button><button value="yes">Confirmer</button></form>';d.querySelector('p').textContent=message;const yes=d.querySelector('[value=yes]');yes.textContent=/supprimer/i.test(message)?'Supprimer':/masquer/i.test(message)?'Masquer':/refuser/i.test(message)?'Refuser':'Confirmer';const previous=document.activeElement;d.addEventListener('close',()=>{const ok=d.returnValue==='yes';d.remove();previous?.focus();resolve(ok)},{once:true});document.body.append(d);d.showModal()})};</script><style id="ba-badge-style">.admin-menu-grid button{position:relative;padding-right:34px}.admin-menu-grid .forum-unread{position:absolute;top:5px;right:5px;margin:0;min-width:18px;height:18px;padding:0 4px;font-size:10px;border:1px solid #f4f0e7}.ba-bottom a,.ba-bottom button,.ba-more a{position:relative}.ba-nav-badge{position:absolute;top:1px;left:calc(50% + 5px);min-width:17px;height:17px;padding:0 3px;box-sizing:border-box;border:1px solid #f4f0e7;border-radius:20px;background:#b91c1c;color:white;font:700 10px/15px Arial,sans-serif;text-align:center;pointer-events:none}.ba-nav-badge[hidden]{display:none!important}.ba-more a .ba-nav-badge{left:auto;right:0;top:12px}.ba-more a{padding-right:34px}</style><style id="ba-subpage-polish">.wrap{width:min(920px,92vw);margin:32px auto 80px}.ba-page-back{display:block;width:max-content;max-width:100%;margin:0 0 22px;padding:8px 0;color:#17130d;text-decoration:none;font:700 12px Arial,sans-serif;letter-spacing:.06em;border-bottom:1px solid #17130d}.ba-page-title{display:flex;align-items:center;gap:12px;margin:0 0 8px;font:500 clamp(28px,5vw,42px)/1.15 Georgia,serif;color:#17130d}.ba-page-title svg{width:29px;height:29px;flex:none}.ba-page-desc{font:14px/1.5 Arial,sans-serif;color:#62594c;margin:0 0 24px}.wrap button:not(.leaflet-control-zoom-in):not(.leaflet-control-zoom-out){min-height:44px}.wrap button:focus-visible,.wrap a:focus-visible,.wrap input:focus-visible,.wrap textarea:focus-visible,.wrap select:focus-visible{outline:2px solid #805100;outline-offset:2px}.wrap button:disabled{opacity:.5;cursor:not-allowed}.wrap button.ba-primary,.wrap button[type=submit],.wrap button[data-save],.wrap button[data-approve]{background:#17130d;color:#f4f0e7;border:1px solid #17130d}.wrap button.delete,.wrap button.danger,.wrap button[data-del],.wrap button[data-reject],.wrap button[data-off]{color:#9b2118;border-color:#9b2118;background:transparent}.wrap .photo-menu,.wrap .video-menu,.wrap .paper-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:18px 0}.wrap .photo-menu button,.wrap .video-menu button,.wrap .paper-menu button{width:100%;margin:0;min-height:48px}.wrap input[type=file]{width:100%;padding:18px 12px;border:1px dashed #9d9383;background:#fffdf7;border-radius:4px;font-size:14px}.wrap input[type=file]::file-selector-button{background:#17130d;color:#f4f0e7;border:0;padding:10px;font-weight:bold;margin-right:8px}.wrap input:not([type=checkbox]):not([type=radio]):not([type=file]),.wrap textarea,.wrap select{font-size:16px;max-width:100%}.wrap .next-menu button{text-align:left;padding:16px;min-height:76px}.wrap .next-menu small{display:block;font-weight:400;font-size:13px;line-height:1.4;margin-top:7px}.wrap .next-menu button[aria-pressed=true]{background:#17130d;color:#f4f0e7}@media(max-width:700px){.wrap{width:90vw;margin-top:24px}.ba-page-title{font-size:32px}.ba-page-desc{margin-bottom:20px}}</style></head><body><main class="wrap"><section class="card"><p><a class="ba-page-back" href="admin.html">← ADMINISTRATION</a></p><h1 class="ba-page-title"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg><span>Vidéos</span></h1><p class="ba-page-desc">Ajouter et organiser les vidéos de la galerie.</p><div class="video-menu"><button type="button" data-view="add">Ajouter une vidéo</button><button type="button" data-view="gallery">Galerie</button></div><div class="video-panel" id="panel-add"><h2 id="ajouter">Ajouter une vidéo</h2><div class="video-source"><label class="check"><input type="radio" name="video-source" value="youtube" checked> Lien YouTube</label><label class="check"><input type="radio" name="video-source" value="file"> Fichier vidéo MP4</label></div><label>Titre</label><input id="title" maxlength="120"><div id="youtube-fields"><label>Lien YouTube</label><input id="url" type="url" maxlength="500" placeholder="https://…"></div><div id="file-fields" hidden><label>Vidéo MP4 (50 Mo maximum)<input id="video-file" type="file" accept=".mp4,video/mp4"></label><p>La vidéo sera enregistrée dans la galerie habituelle, comme les photos et les papiers.</p></div><div id="youtube-metadata"><label>Date</label><input id="date" type="date"><label>Événement / Balèti</label><input id="event" maxlength="120"></div><div id="publication-options"><label class="check"><input id="visible" type="checkbox" checked> Visible</label><label class="check"><input id="main" type="checkbox"> Vidéo principale</label></div><p id="file-publication-note" hidden>Le fichier MP4 sera visible dès son ajout. Pour le masquer ou le définir comme vidéo principale, utilise ensuite la Galerie.</p><button class="ba-primary" id="add">Ajouter</button></div><div class="video-panel" id="panel-gallery"><h2 id="archives">Galerie</h2><div id="list" class="compact-gallery">Chargement…</div></div><div id="msg" class="status"></div></section></main><script>function view(name){document.querySelectorAll('.video-panel').forEach(x=>x.classList.toggle('active',x.id==='panel-'+name));document.querySelectorAll('.video-menu button').forEach(x=>x.classList.toggle('active',x.dataset.view===name));if(name==='gallery'&&typeof load==='function')load()}document.querySelectorAll('.video-menu button').forEach(b=>b.onclick=()=>view(b.dataset.view));view(location.hash==='#archives'?'gallery':'add');const API='https://baleti-sauvage.baletisauvage.workers.dev',$=x=>document.getElementById(x);let videos=[];async function call(p,b){const r=await fetch(API+p,{method:b?'POST':'GET',credentials:'include',headers:b?{'Content-Type':'application/json'}:{},body:b?JSON.stringify(b):null}),t=await r.text();let j;try{j=JSON.parse(t)}catch{throw Error('Réponse Worker invalide')}if(r.status===401){location.href='admin.html';throw Error('Connexion administrateur nécessaire.')}if(!r.ok)throw Error(j.error||j.detail||('HTTP '+r.status));return j}function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function say(s,b=false){$('msg').textContent=s;$('msg').classList.toggle('error',b)}function videoUrl(v){return v.fichier?API+'/api/media/file?kind=videos&file='+encodeURIComponent(v.fichier):v.url}async function downloadVideo(v,button){button.disabled=true;try{const response=await fetch(videoUrl(v),{credentials:'include'});if(!response.ok)throw Error('Fichier inaccessible ('+response.status+')');const blob=await response.blob();const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=v.fichier||'video.mp4';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}catch(e){say('Téléchargement impossible : '+e.message,true)}finally{button.disabled=false}}function chronoAdmin(items,key){return [...items].sort((a,b)=>{const when=o=>String(o[key]||o.date_media||o.ajouteLe||o.published_at||'').trim();const norm=o=>{const raw=when(o).replace(' ','T');return /^\\d{4}-\\d{2}-\\d{2}$/.test(raw)?raw+'T00:00:00':raw};return norm(b).localeCompare(norm(a))})}function render(){queueMicrotask(()=>window.__mergePublishedGallery?.());if(!videos.length){$('list').innerHTML='<p>Aucune vidéo publiée.</p>';return}$('list').innerHTML=videos.map((v,i)=>`<details class="item"><summary><strong>${v.principale?'★ ':''}${esc(v.titre)}</strong></summary><div class="item-body"><p><a target="_blank" rel="noopener noreferrer" href="${esc(videoUrl(v))}">${v.fichier?'Voir la vidéo':'Voir sur YouTube'}</a>${v.fichier?' · <button type="button" data-download="'+i+'">Télécharger</button>':''}</p><label>Titre</label><input maxlength="120" data-i="${i}" data-k="titre" value="${esc(v.titre)}">${v.fichier?'':'<label>Date</label><input data-i="'+i+'" data-k="dateVideo" type="date" value="'+esc(v.dateVideo)+'"><label>Événement / Balèti</label><input maxlength="120" data-i="'+i+'" data-k="evenement" value="'+esc(v.evenement)+'">'}<label class="check"><input data-i="${i}" data-k="visible" type="checkbox" ${v.visible?'checked':''}> Visible</label><label class="check"><input data-i="${i}" data-k="principale" type="checkbox" ${v.principale?'checked':''}> Vidéo principale</label><div class="actions"><button data-save="${i}">Enregistrer</button><button class="danger" data-del="${i}">Supprimer</button></div></div></details>`).join('');document.querySelectorAll('[data-download]').forEach(b=>b.onclick=()=>downloadVideo(videos[+b.dataset.download],b));document.querySelectorAll('[data-i]').forEach(e=>e.onchange=()=>videos[+e.dataset.i][e.dataset.k]=e.type==='checkbox'?e.checked:e.value);document.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{try{const r=await call('/api/videos/update',videos[+b.dataset.save]);videos=r.videos||[];render();say('Vidéo enregistrée.')}catch(e){say(e.message,true)}});document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!await baletiConfirm('Supprimer cette vidéo ?'))return;try{const v=videos[+b.dataset.del];let r;if(v.fichier&&/^v71-[a-f0-9-]{36}\.mp4$/i.test(v.fichier)){r=await call('/api/admin/gallery-v71/delete',{kind:'videos',file:v.fichier});await load();say(r.warning?'Vidéo retirée. '+r.warning:'Vidéo et fichier supprimés.')}else{r=await call('/api/videos/delete',v.fichier?{fichier:v.fichier}:{youtubeId:v.youtubeId});videos=r.videos||[];render();say(v.fichier?'Vidéo retirée de la galerie. Vérifier le nettoyage du fichier ancien.':'Vidéo YouTube retirée.')}}catch(e){say(e.message,true)}})}async function load(){try{const d=await call('/api/admin?fields=videos');videos=chronoAdmin(d.videos||[],'dateVideo');render();say('Vidéos chargées.')}catch(e){say(e.message,true)}}document.querySelectorAll('input[name="video-source"]').forEach(r=>r.onchange=()=>{const file=document.querySelector('input[name="video-source"]:checked').value==='file';$('youtube-fields').hidden=file;$('file-fields').hidden=!file;$('youtube-metadata').hidden=file;$('publication-options').hidden=file;$('file-publication-note').hidden=!file});$('add').onclick=async()=>{if(document.querySelector('input[name="video-source"]:checked').value==='file'){const file=$('video-file').files[0],title=$('title').value.trim();if(!file){say('Choisis un fichier MP4.',true);return}if(!title){say('Indique un titre.',true);return}if(!/\.mp4$/i.test(file.name)||file.type!=='video/mp4'){say('Format accepté : MP4 uniquement.',true);return}if(file.size===0){say('Le fichier vidéo est vide.',true);return}if(file.size>50*1024*1024){say('La vidéo dépasse 50 Mo.',true);return}const btn=$('add');btn.disabled=true;say('Envoi de la vidéo en cours…');try{const response=await fetch(API+'/api/admin/gallery-v71/upload?kind=videos&title='+encodeURIComponent(title),{method:'POST',credentials:'include',headers:{'Content-Type':'video/mp4'},body:file});let data;try{data=await response.json()}catch{throw Error('Réponse serveur invalide')}if(!response.ok||data.ok===false)throw Error(data.error||'Échec de l’envoi');$('video-file').value='';$('title').value='';await load();say('Vidéo MP4 ajoutée à la galerie.')}catch(e){say(e.message,true)}finally{btn.disabled=false}return}try{const r=await call('/api/videos/add',{titre:$('title').value,url:$('url').value,dateVideo:$('date').value,evenement:$('event').value,visible:$('visible').checked,principale:$('main').checked});videos=r.videos||[];['title','url','date','event'].forEach(x=>$(x).value='');$('visible').checked=true;$('main').checked=false;render();say('Vidéo ajoutée.')}catch(e){say(e.message,true)}};load();</script><script>
-/* Publications provenant des messages : liste persistante et édition identique. */
-(function(){
- const api='https://baleti-sauvage.baletisauvage.workers.dev',kind='video';
- const list=document.getElementById('list');if(!list)return;
- const panel=list.parentElement;
- const container=document.createElement('div');container.className='published-media-list';container.style.cssText='margin-top:16px';
- panel.append(container);
- const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- async function downloadPublished(item,button){const old=button.textContent;button.disabled=true;button.textContent='Téléchargement…';try{const url=api+'/api/published/file?id='+encodeURIComponent(item.id);const response=await fetch(url,{credentials:'include'});if(!response.ok)throw Error('Fichier indisponible ('+response.status+')');const blob=await response.blob();const objectUrl=URL.createObjectURL(blob);const a=document.createElement('a');a.href=objectUrl;a.download=(item.original_name||'piece-jointe').replace(/[\\/]/g,'_');document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),60000)}catch(err){alert('Téléchargement impossible : '+err.message)}finally{button.disabled=false;button.textContent=old}}
- async function call(path,options={}){const r=await fetch(api+path,{credentials:'include',...options});const d=await r.json();if(!r.ok||d.ok===false)throw Error(d.error||'Erreur serveur');return d}
- function field(form,label,value,type='text'){const wrap=document.createElement('label');wrap.textContent=label+' ';const input=document.createElement('input');input.type=type;if(type==='checkbox')input.checked=!!value;else input.value=value||'';wrap.append(input);form.append(wrap);return input}
+<!doctype html>
+<html lang="fr"
+  ><head
+    ><meta charset="utf-8" /><meta
+      name="viewport"
+      content="width=device-width,initial-scale=1"
+    /><title>Vidéos — Administration Balèti Sauvage</title
+    ><style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f4f0e7;
+        color: #17130d;
+        font-family: Arial, sans-serif;
+      }
+      .wrap {
+        width: min(920px, 92vw);
+        margin: 42px auto 80px;
+      }
+      .card {
+        background: transparent;
+        border: 0;
+        border-top: 1px solid #17130d;
+        padding: 26px 0;
+        margin: 0;
+      }
+      h1,
+      h2 {
+        font-family: Georgia, serif;
+        font-weight: 500;
+        margin-top: 0;
+      }
+      h1 {
+        font-size: 42px;
+      }
+      h2 {
+        font-size: 27px;
+        margin-top: 30px;
+      }
+      label {
+        display: block;
+        font-size: 14px;
+        margin-top: 12px;
+      }
+      input,
+      button {
+        width: 100%;
+        padding: 10px 2px;
+        margin: 3px 0 10px;
+        border: 0;
+        border-bottom: 1px solid #17130d;
+        border-radius: 0;
+        background: transparent;
+        color: #17130d;
+        font-size: 15px;
+      }
+      input:focus {
+        outline: 0;
+        border-bottom-width: 2px;
+      }
+      button {
+        width: auto;
+        padding: 9px 14px;
+        border: 1px solid #17130d;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .danger {
+        border-color: #8b1d14;
+        color: #8b1d14;
+      }
+      .check {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin: 8px 0;
+      }
+      .check input {
+        width: auto;
+        margin: 0;
+      }
+      .item {
+        padding: 18px 0;
+        margin: 0;
+        border: 0;
+        border-top: 1px solid #17130d;
+        background: transparent;
+      }
+      .item > strong {
+        font-family: Georgia, serif;
+        font-size: 18px;
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+      }
+      .status {
+        padding: 12px 0;
+        border-bottom: 1px solid #17130d;
+        margin-top: 18px;
+        font-size: 13px;
+      }
+      .error {
+        color: #8b1d14;
+      }
+      a {
+        color: inherit;
+      }
+      main > .card > p:first-child a {
+        display: block;
+        width: max-content;
+        padding-bottom: 5px;
+        border-bottom: 1px solid #17130d;
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 800;
+      }
+      .video-menu {
+        display: flex;
+        gap: 8px;
+        margin: 22px 0;
+      }
+      .video-menu button {
+        margin: 0;
+      }
+      .video-menu button.active {
+        background: #17130d;
+        color: #f4f0e7;
+      }
+      .video-panel {
+        display: none;
+      }
+      .video-panel.active {
+        display: block;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .video-source {
+        display: flex;
+        gap: 20px;
+        flex-wrap: wrap;
+      }
+      .video-source .check {
+        margin: 5px 0 15px;
+      }
+      .item p button {
+        font-weight: 600;
+        font-size: 13px;
+        padding: 5px 9px;
+      }
+      .status {
+        min-height: 36px;
+      }
+      @media (max-width: 600px) {
+        .wrap {
+          width: 90vw;
+          margin-top: 24px;
+        }
+        .actions {
+          flex-wrap: wrap;
+        }
+        h1 {
+          font-size: 34px;
+        }
+      }
+      .compact-gallery .item {
+        padding: 9px 0;
+      }
+      .compact-gallery .item label {
+        margin-top: 5px;
+      }
+      .compact-gallery .item input {
+        padding: 5px 2px;
+        margin-bottom: 4px;
+      }
+      .compact-gallery .item .actions button {
+        padding: 6px 10px;
+      }
+      .compact-gallery .item p {
+        margin: 6px 0;
+      }
+      .compact-gallery .published-media-card video {
+        max-width: 280px !important;
+        max-height: 160px !important;
+      }
+      .compact-gallery .published-media-card form {
+        gap: 4px !important;
+      }
+      .compact-gallery details.item {
+        padding: 0;
+      }
+      .compact-gallery details.item > summary {
+        cursor: pointer;
+        list-style: none;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 14px 6px;
+      }
+      .compact-gallery details.item > summary::-webkit-details-marker {
+        display: none;
+      }
+      .compact-gallery details.item > summary:after {
+        content: "⌄";
+        font-size: 22px;
+      }
+      .compact-gallery details.item[open] > summary:after {
+        content: "⌃";
+      }
+      .compact-gallery details.item > summary strong {
+        font:
+          500 18px Georgia,
+          serif;
+      }
+      .compact-gallery details.item .item-body {
+        padding: 0 8px 18px;
+      }
+      .compact-gallery details.item[open] {
+        background: #eee9df;
+      }
+      .compact-gallery details.published-media-card {
+        border: 0 !important;
+        border-top: 1px solid #17130d !important;
+        border-radius: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }</style
+    ><style id="baleti-admin-ui">
+      .admin-menu-grid button {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex-wrap: wrap;
+      }
+      .admin-menu-grid button svg {
+        width: 19px;
+        height: 19px;
+        flex: none;
+      }
+      .ba-bottom {
+        display: none;
+      }
+      .ba-dialog {
+        box-sizing: border-box;
+        width: min(420px, 90vw);
+        max-height: 85vh;
+        overflow: auto;
+        background: #f4f0e7;
+        color: #17130d;
+        border: 1px solid #62594c;
+        border-radius: 8px;
+        padding: 24px;
+        font:
+          16px/1.5 Arial,
+          sans-serif;
+      }
+      .ba-dialog::backdrop {
+        background: #17130d88;
+      }
+      .ba-dialog h2 {
+        font:
+          500 24px Georgia,
+          serif;
+        margin: 0 0 16px;
+      }
+      .ba-dialog p {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .ba-dialog .ba-actions {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+      }
+      .ba-dialog button {
+        width: auto;
+        min-height: 44px;
+        margin: 0;
+        padding: 10px 16px;
+        border: 1px solid #17130d;
+        background: transparent;
+        color: #17130d;
+        font:
+          700 14px Arial,
+          sans-serif;
+      }
+      .ba-dialog button[value="yes"] {
+        background: #9b2118;
+        color: white;
+        border-color: #9b2118;
+      }
+      .ba-dialog a {
+        display: block;
+        color: #17130d;
+        padding: 12px 0;
+        border-bottom: 1px solid #b9b1a3;
+        text-decoration: none;
+      }
+      .ba-dialog :focus-visible,
+      .ba-bottom :focus-visible {
+        outline: 2px solid #9b2118;
+        outline-offset: 2px;
+      }
+      @media (max-width: 700px) {
+        body.ba-nav-ready {
+          padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+        }
+        .ba-bottom {
+          position: fixed;
+          z-index: 900;
+          bottom: 0;
+          left: 0;
+          right: 0;
+          display: grid;
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          background: #f4f0e7;
+          border-top: 1px solid #62594c;
+          padding: 5px 3px calc(5px + env(safe-area-inset-bottom, 0px));
+          box-shadow: 0 -3px 12px #17130d12;
+        }
+        .ba-bottom a,
+        .ba-bottom button {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 4px;
+          min-height: 52px;
+          min-width: 0;
+          width: 100%;
+          margin: 0;
+          padding: 4px 0;
+          border: 0;
+          background: transparent;
+          color: #17130d;
+          text-decoration: none;
+          font:
+            600 10px Arial,
+            sans-serif;
+          text-transform: none;
+          letter-spacing: 0;
+        }
+        .ba-bottom svg {
+          width: 23px;
+          height: 23px;
+        }
+        .ba-bottom [aria-current="page"] {
+          color: #9b2118;
+        }
+        .ba-bottom[hidden],
+        body:has(input:focus, textarea:focus, select:focus) .ba-bottom {
+          display: none !important;
+        }
+      }</style
+    ><script>
+      window.baletiConfirm = function (message) {
+        if (!window.HTMLDialogElement || !HTMLDialogElement.prototype.showModal)
+          return Promise.resolve(window.confirm(message));
+        return new Promise((resolve) => {
+          if (document.querySelector(".ba-confirm[open]")) {
+            resolve(false);
+            return;
+          }
+          const d = document.createElement("dialog");
+          d.className = "ba-dialog ba-confirm";
+          d.setAttribute("aria-labelledby", "ba-confirm-title");
+          d.innerHTML =
+            '<h2 id="ba-confirm-title">Confirmation</h2><p></p><form method="dialog" class="ba-actions"><button value="no" autofocus>Annuler</button><button value="yes">Confirmer</button></form>';
+          d.querySelector("p").textContent = message;
+          const yes = d.querySelector("[value=yes]");
+          yes.textContent = /supprimer/i.test(message)
+            ? "Supprimer"
+            : /masquer/i.test(message)
+              ? "Masquer"
+              : /refuser/i.test(message)
+                ? "Refuser"
+                : "Confirmer";
+          const previous = document.activeElement;
+          d.addEventListener(
+            "close",
+            () => {
+              const ok = d.returnValue === "yes";
+              d.remove();
+              previous?.focus();
+              resolve(ok);
+            },
+            { once: true },
+          );
+          document.body.append(d);
+          d.showModal();
+        });
+      };</script
+    ><style id="ba-badge-style">
+      .admin-menu-grid button {
+        position: relative;
+        padding-right: 34px;
+      }
+      .admin-menu-grid .forum-unread {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        margin: 0;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 4px;
+        font-size: 10px;
+        border: 1px solid #f4f0e7;
+      }
+      .ba-bottom a,
+      .ba-bottom button,
+      .ba-more a {
+        position: relative;
+      }
+      .ba-nav-badge {
+        position: absolute;
+        top: 1px;
+        left: calc(50% + 5px);
+        min-width: 17px;
+        height: 17px;
+        padding: 0 3px;
+        box-sizing: border-box;
+        border: 1px solid #f4f0e7;
+        border-radius: 20px;
+        background: #b91c1c;
+        color: white;
+        font:
+          700 10px/15px Arial,
+          sans-serif;
+        text-align: center;
+        pointer-events: none;
+      }
+      .ba-nav-badge[hidden] {
+        display: none !important;
+      }
+      .ba-more a .ba-nav-badge {
+        left: auto;
+        right: 0;
+        top: 12px;
+      }
+      .ba-more a {
+        padding-right: 34px;
+      }</style
+    ><style id="ba-subpage-polish">
+      .wrap {
+        width: min(920px, 92vw);
+        margin: 32px auto 80px;
+      }
+      .ba-page-back {
+        display: block;
+        width: max-content;
+        max-width: 100%;
+        margin: 0 0 22px;
+        padding: 8px 0;
+        color: #17130d;
+        text-decoration: none;
+        font:
+          700 12px Arial,
+          sans-serif;
+        letter-spacing: 0.06em;
+        border-bottom: 1px solid #17130d;
+      }
+      .ba-page-title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 0 0 8px;
+        font:
+          500 clamp(28px, 5vw, 42px) / 1.15 Georgia,
+          serif;
+        color: #17130d;
+      }
+      .ba-page-title svg {
+        width: 29px;
+        height: 29px;
+        flex: none;
+      }
+      .ba-page-desc {
+        font:
+          14px/1.5 Arial,
+          sans-serif;
+        color: #62594c;
+        margin: 0 0 24px;
+      }
+      .wrap
+        button:not(.leaflet-control-zoom-in):not(.leaflet-control-zoom-out) {
+        min-height: 44px;
+      }
+      .wrap button:focus-visible,
+      .wrap a:focus-visible,
+      .wrap input:focus-visible,
+      .wrap textarea:focus-visible,
+      .wrap select:focus-visible {
+        outline: 2px solid #805100;
+        outline-offset: 2px;
+      }
+      .wrap button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .wrap button.ba-primary,
+      .wrap button[type="submit"],
+      .wrap button[data-save],
+      .wrap button[data-approve] {
+        background: #17130d;
+        color: #f4f0e7;
+        border: 1px solid #17130d;
+      }
+      .wrap button.delete,
+      .wrap button.danger,
+      .wrap button[data-del],
+      .wrap button[data-reject],
+      .wrap button[data-off] {
+        color: #9b2118;
+        border-color: #9b2118;
+        background: transparent;
+      }
+      .wrap .photo-menu,
+      .wrap .video-menu,
+      .wrap .paper-menu {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin: 18px 0;
+      }
+      .wrap .photo-menu button,
+      .wrap .video-menu button,
+      .wrap .paper-menu button {
+        width: 100%;
+        margin: 0;
+        min-height: 48px;
+      }
+      .wrap input[type="file"] {
+        width: 100%;
+        padding: 18px 12px;
+        border: 1px dashed #9d9383;
+        background: #fffdf7;
+        border-radius: 4px;
+        font-size: 14px;
+      }
+      .wrap input[type="file"]::file-selector-button {
+        background: #17130d;
+        color: #f4f0e7;
+        border: 0;
+        padding: 10px;
+        font-weight: bold;
+        margin-right: 8px;
+      }
+      .wrap input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+      .wrap textarea,
+      .wrap select {
+        font-size: 16px;
+        max-width: 100%;
+      }
+      .wrap .next-menu button {
+        text-align: left;
+        padding: 16px;
+        min-height: 76px;
+      }
+      .wrap .next-menu small {
+        display: block;
+        font-weight: 400;
+        font-size: 13px;
+        line-height: 1.4;
+        margin-top: 7px;
+      }
+      .wrap .next-menu button[aria-pressed="true"] {
+        background: #17130d;
+        color: #f4f0e7;
+      }
+      @media (max-width: 700px) {
+        .wrap {
+          width: 90vw;
+          margin-top: 24px;
+        }
+        .ba-page-title {
+          font-size: 32px;
+        }
+        .ba-page-desc {
+          margin-bottom: 20px;
+        }
+      }
+    </style></head
+  ><body
+    ><main class="wrap"
+      ><section class="card"
+        ><p><a class="ba-page-back" href="admin.html">← ADMINISTRATION</a></p
+        ><h1 class="ba-page-title"
+          ><svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="m10 9 5 3-5 3z" /></svg
+          ><span>Vidéos</span></h1
+        ><p class="ba-page-desc"
+          >Ajouter et organiser les vidéos de la galerie.</p
+        ><div class="video-menu"
+          ><button type="button" data-view="add">Ajouter une vidéo</button
+          ><button type="button" data-view="gallery">Galerie</button></div
+        ><div class="video-panel" id="panel-add"
+          ><h2 id="ajouter">Ajouter une vidéo</h2
+          ><div class="video-source"
+            ><label class="check"
+              ><input
+                type="radio"
+                name="video-source"
+                value="youtube"
+                checked
+              />
+              Lien YouTube</label
+            ><label class="check"
+              ><input type="radio" name="video-source" value="file" /> Fichier
+              vidéo MP4</label
+            ></div
+          ><label>Titre</label><input id="title" maxlength="120" /><div
+            id="youtube-fields"
+            ><label>Lien YouTube</label
+            ><input
+              id="url"
+              type="url"
+              maxlength="500"
+              placeholder="https://…" /></div
+          ><div id="file-fields" hidden
+            ><label
+              >Vidéo MP4 (50 Mo maximum)<input
+                id="video-file"
+                type="file"
+                accept=".mp4,video/mp4" /></label
+            ><p
+              >La vidéo sera enregistrée dans la galerie habituelle, comme les
+              photos et les papiers.</p
+            ></div
+          ><div id="youtube-metadata"
+            ><label>Date</label><input id="date" type="date" /><label
+              >Événement / Balèti</label
+            ><input id="event" maxlength="120" /></div
+          ><div id="publication-options"
+            ><label class="check"
+              ><input id="visible" type="checkbox" checked /> Visible</label
+            ><label class="check"
+              ><input id="main" type="checkbox" /> Vidéo principale</label
+            ></div
+          ><p id="file-publication-note" hidden
+            >Le fichier MP4 sera visible dès son ajout. Pour le masquer ou le
+            définir comme vidéo principale, utilise ensuite la Galerie.</p
+          ><button class="ba-primary" id="add">Ajouter</button></div
+        ><div class="video-panel" id="panel-gallery"
+          ><h2 id="archives">Galerie</h2
+          ><div id="list" class="compact-gallery">Chargement…</div></div
+        ><div id="msg" class="status"></div></section></main
+    ><script>
+      function view(name) {
+        document
+          .querySelectorAll(".video-panel")
+          .forEach((x) =>
+            x.classList.toggle("active", x.id === "panel-" + name),
+          );
+        document
+          .querySelectorAll(".video-menu button")
+          .forEach((x) =>
+            x.classList.toggle("active", x.dataset.view === name),
+          );
+        if (name === "gallery" && typeof load === "function") load();
+      }
+      document
+        .querySelectorAll(".video-menu button")
+        .forEach((b) => (b.onclick = () => view(b.dataset.view)));
+      view(location.hash === "#archives" ? "gallery" : "add");
+      const API = "https://baleti-sauvage.baletisauvage.workers.dev",
+        $ = (x) => document.getElementById(x);
+      let videos = [];
+      async function call(p, b) {
+        const r = await fetch(API + p, {
+            method: b ? "POST" : "GET",
+            credentials: "include",
+            headers: b ? { "Content-Type": "application/json" } : {},
+            body: b ? JSON.stringify(b) : null,
+          }),
+          t = await r.text();
+        let j;
+        try {
+          j = JSON.parse(t);
+        } catch {
+          throw Error("Réponse Worker invalide");
+        }
+        if (r.status === 401) {
+          location.href = "admin.html";
+          throw Error("Connexion administrateur nécessaire.");
+        }
+        if (!r.ok) throw Error(j.error || j.detail || "HTTP " + r.status);
+        return j;
+      }
+      function esc(s) {
+        return String(s ?? "").replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[c],
+        );
+      }
+      function say(s, b = false) {
+        $("msg").textContent = s;
+        $("msg").classList.toggle("error", b);
+      }
+      function videoUrl(v) {
+        return v.fichier
+          ? API +
+              "/api/media/file?kind=videos&file=" +
+              encodeURIComponent(v.fichier)
+          : v.url;
+      }
+      async function downloadVideo(v, button) {
+        button.disabled = true;
+        try {
+          const response = await fetch(videoUrl(v), { credentials: "include" });
+          if (!response.ok)
+            throw Error("Fichier inaccessible (" + response.status + ")");
+          const blob = await response.blob();
+          const url = URL.createObjectURL(blob),
+            a = document.createElement("a");
+          a.href = url;
+          a.download = v.fichier || "video.mp4";
+          document.body.append(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+        } catch (e) {
+          say("Téléchargement impossible : " + e.message, true);
+        } finally {
+          button.disabled = false;
+        }
+      }
+      function chronoAdmin(items, key) {
+        return [...items].sort((a, b) => {
+          const when = (o) =>
+            String(
+              o[key] || o.date_media || o.ajouteLe || o.published_at || "",
+            ).trim();
+          const norm = (o) => {
+            const raw = when(o).replace(" ", "T");
+            return /^\\d{4}-\\d{2}-\\d{2}$/.test(raw) ? raw + "T00:00:00" : raw;
+          };
+          return norm(b).localeCompare(norm(a));
+        });
+      }
+      function render() {
+        queueMicrotask(() => window.__mergePublishedGallery?.());
+        if (!videos.length) {
+          $("list").innerHTML = "<p>Aucune vidéo publiée.</p>";
+          return;
+        }
+        $("list").innerHTML = videos
+          .map(
+            (v, i) =>
+              `<details class="item"><summary><strong>${v.principale ? "★ " : ""}${esc(v.titre)}</strong></summary><div class="item-body"><p><a target="_blank" rel="noopener noreferrer" href="${esc(videoUrl(v))}">${v.fichier ? "Voir la vidéo" : "Voir sur YouTube"}</a>${v.fichier ? ' · <button type="button" data-download="' + i + '">Télécharger</button>' : ""}</p><label>Titre</label><input maxlength="120" data-i="${i}" data-k="titre" value="${esc(v.titre)}">${v.fichier ? "" : '<label>Date</label><input data-i="' + i + '" data-k="dateVideo" type="date" value="' + esc(v.dateVideo) + '"><label>Événement / Balèti</label><input maxlength="120" data-i="' + i + '" data-k="evenement" value="' + esc(v.evenement) + '">'}<label class="check"><input data-i="${i}" data-k="visible" type="checkbox" ${v.visible ? "checked" : ""}> Visible</label><label class="check"><input data-i="${i}" data-k="principale" type="checkbox" ${v.principale ? "checked" : ""}> Vidéo principale</label><div class="actions"><button data-save="${i}">Enregistrer</button><button class="danger" data-del="${i}">Supprimer</button></div></div></details>`,
+          )
+          .join("");
+        document
+          .querySelectorAll("[data-download]")
+          .forEach(
+            (b) =>
+              (b.onclick = () => downloadVideo(videos[+b.dataset.download], b)),
+          );
+        document
+          .querySelectorAll("[data-i]")
+          .forEach(
+            (e) =>
+              (e.onchange = () =>
+                (videos[+e.dataset.i][e.dataset.k] =
+                  e.type === "checkbox" ? e.checked : e.value)),
+          );
+        document.querySelectorAll("[data-save]").forEach(
+          (b) =>
+            (b.onclick = async () => {
+              try {
+                const r = await call(
+                  "/api/videos/update",
+                  videos[+b.dataset.save],
+                );
+                videos = r.videos || [];
+                render();
+                say("Vidéo enregistrée.");
+              } catch (e) {
+                say(e.message, true);
+              }
+            }),
+        );
+        document.querySelectorAll("[data-del]").forEach(
+          (b) =>
+            (b.onclick = async () => {
+              if (!(await baletiConfirm("Supprimer cette vidéo ?"))) return;
+              try {
+                const v = videos[+b.dataset.del];
+                let r;
+                if (v.fichier && /^v71-[a-f0-9-]{36}\.mp4$/i.test(v.fichier)) {
+                  r = await call("/api/admin/gallery-v71/delete", {
+                    kind: "videos",
+                    file: v.fichier,
+                  });
+                  await load();
+                  say(
+                    r.warning
+                      ? "Vidéo retirée. " + r.warning
+                      : "Vidéo et fichier supprimés.",
+                  );
+                } else {
+                  r = await call(
+                    "/api/videos/delete",
+                    v.fichier
+                      ? { fichier: v.fichier }
+                      : { youtubeId: v.youtubeId },
+                  );
+                  videos = r.videos || [];
+                  render();
+                  say(
+                    v.fichier
+                      ? "Vidéo retirée de la galerie. Vérifier le nettoyage du fichier ancien."
+                      : "Vidéo YouTube retirée.",
+                  );
+                }
+              } catch (e) {
+                say(e.message, true);
+              }
+            }),
+        );
+      }
+      async function load() {
+        try {
+          const d = await call("/api/admin?fields=videos");
+          videos = chronoAdmin(d.videos || [], "dateVideo");
+          render();
+          say("Vidéos chargées.");
+        } catch (e) {
+          say(e.message, true);
+        }
+      }
+      document.querySelectorAll('input[name="video-source"]').forEach(
+        (r) =>
+          (r.onchange = () => {
+            const file =
+              document.querySelector('input[name="video-source"]:checked')
+                .value === "file";
+            $("youtube-fields").hidden = file;
+            $("file-fields").hidden = !file;
+            $("youtube-metadata").hidden = file;
+            $("publication-options").hidden = file;
+            $("file-publication-note").hidden = !file;
+          }),
+      );
+      $("add").onclick = async () => {
+        if (
+          document.querySelector('input[name="video-source"]:checked').value ===
+          "file"
+        ) {
+          const file = $("video-file").files[0],
+            title = $("title").value.trim();
+          if (!file) {
+            say("Choisis un fichier MP4.", true);
+            return;
+          }
+          if (!title) {
+            say("Indique un titre.", true);
+            return;
+          }
+          if (!/\.mp4$/i.test(file.name) || file.type !== "video/mp4") {
+            say("Format accepté : MP4 uniquement.", true);
+            return;
+          }
+          if (file.size === 0) {
+            say("Le fichier vidéo est vide.", true);
+            return;
+          }
+          if (file.size > 50 * 1024 * 1024) {
+            say("La vidéo dépasse 50 Mo.", true);
+            return;
+          }
+          const btn = $("add");
+          btn.disabled = true;
+          say("Envoi de la vidéo en cours…");
+          try {
+            const response = await fetch(
+              API +
+                "/api/admin/gallery-v71/upload?kind=videos&title=" +
+                encodeURIComponent(title),
+              {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "video/mp4" },
+                body: file,
+              },
+            );
+            let data;
+            try {
+              data = await response.json();
+            } catch {
+              throw Error("Réponse serveur invalide");
+            }
+            if (!response.ok || data.ok === false)
+              throw Error(data.error || "Échec de l’envoi");
+            $("video-file").value = "";
+            $("title").value = "";
+            await load();
+            say("Vidéo MP4 ajoutée à la galerie.");
+          } catch (e) {
+            say(e.message, true);
+          } finally {
+            btn.disabled = false;
+          }
+          return;
+        }
+        try {
+          const r = await call("/api/videos/add", {
+            titre: $("title").value,
+            url: $("url").value,
+            dateVideo: $("date").value,
+            evenement: $("event").value,
+            visible: $("visible").checked,
+            principale: $("main").checked,
+          });
+          videos = r.videos || [];
+          ["title", "url", "date", "event"].forEach((x) => ($(x).value = ""));
+          $("visible").checked = true;
+          $("main").checked = false;
+          render();
+          say("Vidéo ajoutée.");
+        } catch (e) {
+          say(e.message, true);
+        }
+      };
+      load();</script
+    ><script>
+      /* Publications provenant des messages : liste persistante et édition identique. */
+      (function () {
+        const api = "https://baleti-sauvage.baletisauvage.workers.dev",
+          kind = "video";
+        const list = document.getElementById("list");
+        if (!list) return;
+        const panel = list.parentElement;
+        const container = document.createElement("div");
+        container.className = "published-media-list";
+        container.style.cssText = "margin-top:16px";
+        panel.append(container);
+        const esc = (s) =>
+          String(s ?? "").replace(
+            /[&<>"']/g,
+            (c) =>
+              ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;",
+              })[c],
+          );
+        async function downloadPublished(item, button) {
+          const old = button.textContent;
+          button.disabled = true;
+          button.textContent = "Téléchargement…";
+          try {
+            const url =
+              api + "/api/published/file?id=" + encodeURIComponent(item.id);
+            const response = await fetch(url, { credentials: "include" });
+            if (!response.ok)
+              throw Error("Fichier indisponible (" + response.status + ")");
+            const blob = await response.blob();
+            const objectUrl = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = objectUrl;
+            a.download = (item.original_name || "piece-jointe").replace(
+              /[\\/]/g,
+              "_",
+            );
+            document.body.append(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+          } catch (err) {
+            alert("Téléchargement impossible : " + err.message);
+          } finally {
+            button.disabled = false;
+            button.textContent = old;
+          }
+        }
+        async function call(path, options = {}) {
+          const r = await fetch(api + path, {
+            credentials: "include",
+            ...options,
+          });
+          const d = await r.json();
+          if (!r.ok || d.ok === false) throw Error(d.error || "Erreur serveur");
+          return d;
+        }
+        function field(form, label, value, type = "text") {
+          const wrap = document.createElement("label");
+          wrap.textContent = label + " ";
+          const input = document.createElement("input");
+          input.type = type;
+          if (type === "checkbox") input.checked = !!value;
+          else input.value = value || "";
+          wrap.append(input);
+          form.append(wrap);
+          return input;
+        }
 
- let publishedCards=[];
- window.__mergePublishedGallery=()=>{
-  const main=document.getElementById('list');if(!main)return;
-  main.querySelectorAll('[data-published-media]').forEach(n=>n.remove());
-  const originals=Array.from(main.children).filter(n=>n.matches(".item"));
-  originals.forEach((node,i)=>{const item=videos[i];node.dataset.chrono=String(item?.dateVideo||item?.ajouteLe||'');});
-  if(publishedCards.length&&originals.length===0)main.replaceChildren();
-  publishedCards.forEach(({node,item})=>{node.dataset.publishedMedia='1';node.dataset.chrono=String(item.date_media||item.published_at||'');main.append(node)});
-  const all=Array.from(main.children).filter(n=>n.dataset.chrono!==undefined);
-  all.sort((a,b)=>b.dataset.chrono.localeCompare(a.dataset.chrono));all.forEach(n=>main.append(n));
- };
- async function refresh(){
-  try{
-   const data=await call('/api/published/admin');container.replaceChildren();publishedCards=[];
-   for(const item of chronoAdmin((data.items||[]).filter(x=>x.kind===kind),'date_media')){
-    const card=document.createElement('details');card.className='item published-media-card';const summary=document.createElement('summary');const body=document.createElement('div');body.className='item-body';card.append(summary,body);
-    const url=api+'/api/published/file?id='+encodeURIComponent(item.id);
-    const title=document.createElement('strong');title.textContent=item.title||item.original_name||'Sans titre';summary.append(title);
-    const video=document.createElement('video');video.controls=true;video.preload='metadata';video.src=url;video.style.cssText='display:block;width:100%;max-width:460px;max-height:260px;margin:12px 0';body.append(video);
-    const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Voir / télécharger';body.append(link);
-    const form=document.createElement('form');form.style.cssText='display:flex;flex-direction:column;gap:10px;margin-top:12px';
-    const titleInput=field(form,'Titre',item.title||item.original_name||'');titleInput.maxLength=120;
-    const dateInput=field(form,'Date',item.date_media||'','date');const creditInput=field(form,'Crédit / auteur',item.credit||'');creditInput.maxLength=160;
-    const visibleInput=field(form,'Visible',Number(item.visible)!==0,'checkbox');
-    const mainInput=field(form,'Vidéo principale',Number(item.principale)===1,'checkbox');
-    const actions=document.createElement('div');actions.className='actions';const download=document.createElement('a');download.href='#';download.textContent='Télécharger';download.onclick=e=>{e.preventDefault();downloadPublished(item,download)};actions.append(download);const save=document.createElement('button');save.type='submit';save.textContent='Enregistrer';actions.append(save);
-    const remove=document.createElement('button');remove.type='button';remove.textContent='Supprimer';remove.className='delete';actions.append(remove);form.append(actions);body.append(form);container.append(card);publishedCards.push({node:card,item});
-    form.onsubmit=async e=>{e.preventDefault();if(!titleInput.value.trim()){alert('Titre obligatoire');return}save.disabled=true;try{await call('/api/published/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id,title:titleInput.value.trim(),visible:visibleInput.checked,date_media:dateInput.value,credit:creditInput.value,principale:mainInput.checked})});await refresh()}catch(err){alert(err.message);save.disabled=false}};
-    remove.onclick=async()=>{if(!await baletiConfirm('Supprimer définitivement cette publication ?'))return;remove.disabled=true;try{await call('/api/published/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id})});await refresh()}catch(err){alert(err.message);remove.disabled=false}};
-   }
-   window.__mergePublishedGallery?.();
-  }catch(e){container.textContent='Impossible de charger les publications : '+e.message}
- }
- refresh();
-})();
-</script><nav class="ba-bottom" aria-label="Navigation administrative" hidden><a href="admin.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z"/></svg><span>Admin</span></a><a href="admin-prochain.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg><span>Balèti</span></a><a href="admin-messages.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg><span>Messages</span></a><a href="admin-contacts.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/></svg><span>Contacts</span></a><button type="button" aria-haspopup="dialog" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Autres</span></button></nav><dialog class="ba-dialog ba-more" aria-labelledby="ba-more-title"><h2 id="ba-more-title">Autres rubriques</h2><a href="admin-presentation.html">Balèti Sauvage</a><a href="admin-photos.html">Photos</a><a href="admin-videos.html">Vidéos</a><a href="admin-papiers.html">Papiers</a><a href="admin-liens.html">Liens</a><a href="admin-suivre.html">Suivre</a><a href="admin-forum.html">Forum · modération</a><a href="admin.html#storagePanel">Stockage</a><form method="dialog" class="ba-actions"><button autofocus>Fermer</button></form></dialog><script>(()=>{const nav=document.querySelector('.ba-bottom'),d=document.querySelector('.ba-more'),admin=document.getElementById('admin');function sync(){const visible=!admin||!admin.classList.contains('hidden');nav.hidden=!visible;document.body.classList.toggle('ba-nav-ready',visible)}if(admin)new MutationObserver(sync).observe(admin,{attributes:true,attributeFilter:['class']});sync();nav.querySelector('button').onclick=()=>{if(d.showModal)d.showModal();else location.href='admin.html'};if(location.hash==='#storagePanel'){const t=document.getElementById('storageToggle');if(t&&t.getAttribute('aria-expanded')==='false')t.click()}})();</script><script id="ba-badge-sync">(()=>{const key='baleti_admin_nav_counts_v1',nav=document.querySelector('.ba-bottom'),more=document.querySelector('.ba-more'),home=document.querySelector('.admin-menu');if(!nav||!more)return;let counts={};try{counts=JSON.parse(sessionStorage.getItem(key)||'{}')||{}}catch(e){}const section=a=>(a.getAttribute('href')||'').match(/^admin-([a-z]+)\.html/)?.[1];const number=v=>Math.max(0,Number(v)||0);function paint(el,n){let b=el.querySelector('.ba-nav-badge');if(!b){b=document.createElement('span');b.className='ba-nav-badge';el.append(b)}b.hidden=!n;b.textContent=n>99?'99+':String(n);b.setAttribute('aria-label',n+' notification(s)')}function draw(){nav.querySelectorAll('a').forEach(a=>paint(a,number(counts[section(a)])));let total=0;more.querySelectorAll('a').forEach(a=>{const n=number(counts[section(a)]);total+=n;paint(a,n)});paint(nav.querySelector('button'),total)}function save(){try{sessionStorage.setItem(key,JSON.stringify(counts))}catch(e){}}function readBadge(b){if(b.hidden)return 0;return Number((b.getAttribute('aria-label')||'').match(/^\d+/)?.[0])||number(b.textContent)}if(home){const collect=()=>{home.querySelectorAll('[data-badge],#forumUnreadBadge').forEach(b=>{counts[b.dataset.badge||'forum']=readBadge(b)});save();draw()};new MutationObserver(collect).observe(home,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','aria-label']});document.addEventListener('baleti:adminloaded',collect);const logout=document.getElementById('logout');logout?.addEventListener('click',()=>{try{sessionStorage.removeItem(key)}catch(e){}},{capture:true});}draw()})();</script></body></html>
+        let publishedCards = [];
+        window.__mergePublishedGallery = () => {
+          const main = document.getElementById("list");
+          if (!main) return;
+          main
+            .querySelectorAll("[data-published-media]")
+            .forEach((n) => n.remove());
+          const originals = Array.from(main.children).filter((n) =>
+            n.matches(".item"),
+          );
+          originals.forEach((node, i) => {
+            const item = videos[i];
+            node.dataset.chrono = String(
+              item?.dateVideo || item?.ajouteLe || "",
+            );
+          });
+          if (publishedCards.length && originals.length === 0)
+            main.replaceChildren();
+          publishedCards.forEach(({ node, item }) => {
+            node.dataset.publishedMedia = "1";
+            node.dataset.chrono = String(
+              item.date_media || item.published_at || "",
+            );
+            main.append(node);
+          });
+          const all = Array.from(main.children).filter(
+            (n) => n.dataset.chrono !== undefined,
+          );
+          all.sort((a, b) => b.dataset.chrono.localeCompare(a.dataset.chrono));
+          all.forEach((n) => main.append(n));
+        };
+        async function refresh() {
+          try {
+            const data = await call("/api/published/admin");
+            container.replaceChildren();
+            publishedCards = [];
+            for (const item of chronoAdmin(
+              (data.items || []).filter((x) => x.kind === kind),
+              "date_media",
+            )) {
+              const card = document.createElement("details");
+              card.className = "item published-media-card";
+              const summary = document.createElement("summary");
+              const body = document.createElement("div");
+              body.className = "item-body";
+              card.append(summary, body);
+              const url =
+                api + "/api/published/file?id=" + encodeURIComponent(item.id);
+              const title = document.createElement("strong");
+              title.textContent =
+                item.title || item.original_name || "Sans titre";
+              summary.append(title);
+              const video = document.createElement("video");
+              video.controls = true;
+              video.preload = "metadata";
+              video.src = url;
+              video.style.cssText =
+                "display:block;width:100%;max-width:460px;max-height:260px;margin:12px 0";
+              body.append(video);
+              const link = document.createElement("a");
+              link.href = url;
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              link.textContent = "Voir / télécharger";
+              body.append(link);
+              const form = document.createElement("form");
+              form.style.cssText =
+                "display:flex;flex-direction:column;gap:10px;margin-top:12px";
+              const titleInput = field(
+                form,
+                "Titre",
+                item.title || item.original_name || "",
+              );
+              titleInput.maxLength = 120;
+              const dateInput = field(
+                form,
+                "Date",
+                item.date_media || "",
+                "date",
+              );
+              const creditInput = field(
+                form,
+                "Crédit / auteur",
+                item.credit || "",
+              );
+              creditInput.maxLength = 160;
+              const visibleInput = field(
+                form,
+                "Visible",
+                Number(item.visible) !== 0,
+                "checkbox",
+              );
+              const mainInput = field(
+                form,
+                "Vidéo principale",
+                Number(item.principale) === 1,
+                "checkbox",
+              );
+              const actions = document.createElement("div");
+              actions.className = "actions";
+              const download = document.createElement("a");
+              download.href = "#";
+              download.textContent = "Télécharger";
+              download.onclick = (e) => {
+                e.preventDefault();
+                downloadPublished(item, download);
+              };
+              actions.append(download);
+              const save = document.createElement("button");
+              save.type = "submit";
+              save.textContent = "Enregistrer";
+              actions.append(save);
+              const remove = document.createElement("button");
+              remove.type = "button";
+              remove.textContent = "Supprimer";
+              remove.className = "delete";
+              actions.append(remove);
+              form.append(actions);
+              body.append(form);
+              container.append(card);
+              publishedCards.push({ node: card, item });
+              form.onsubmit = async (e) => {
+                e.preventDefault();
+                if (!titleInput.value.trim()) {
+                  alert("Titre obligatoire");
+                  return;
+                }
+                save.disabled = true;
+                try {
+                  await call("/api/published/update", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      id: item.id,
+                      title: titleInput.value.trim(),
+                      visible: visibleInput.checked,
+                      date_media: dateInput.value,
+                      credit: creditInput.value,
+                      principale: mainInput.checked,
+                    }),
+                  });
+                  await refresh();
+                } catch (err) {
+                  alert(err.message);
+                  save.disabled = false;
+                }
+              };
+              remove.onclick = async () => {
+                if (
+                  !(await baletiConfirm(
+                    "Supprimer définitivement cette publication ?",
+                  ))
+                )
+                  return;
+                remove.disabled = true;
+                try {
+                  await call("/api/published/delete", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ id: item.id }),
+                  });
+                  await refresh();
+                } catch (err) {
+                  alert(err.message);
+                  remove.disabled = false;
+                }
+              };
+            }
+            window.__mergePublishedGallery?.();
+          } catch (e) {
+            container.textContent =
+              "Impossible de charger les publications : " + e.message;
+          }
+        }
+        refresh();
+      })();</script
+    ><nav class="ba-bottom" aria-label="Navigation administrative" hidden
+      ><a href="admin.html"
+        ><svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z" /></svg
+        ><span>Admin</span></a
+      ><a href="admin-prochain.html"
+        ><svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="3" y="5" width="18" height="16" rx="2" />
+          <path d="M7 3v4m10-4v4M3 10h18" /></svg
+        ><span>Balèti</span></a
+      ><a href="admin-messages.html"
+        ><svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <path d="m3 6 9 7 9-7" /></svg
+        ><span>Messages</span></a
+      ><a href="admin-contacts.html"
+        ><svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="9" cy="8" r="3" />
+          <path
+            d="M3 20v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"
+          /></svg
+        ><span>Contacts</span></a
+      ><button type="button" aria-haspopup="dialog" aria-current="page"
+        ><svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M4 6h16M4 12h16M4 18h16" /></svg
+        ><span>Autres</span></button
+      ></nav
+    ><dialog class="ba-dialog ba-more" aria-labelledby="ba-more-title"
+      ><h2 id="ba-more-title">Autres rubriques</h2
+      ><a href="admin-presentation.html">Balèti Sauvage</a
+      ><a href="admin-photos.html">Photos</a
+      ><a href="admin-videos.html">Vidéos</a
+      ><a href="admin-papiers.html">Papiers</a
+      ><a href="admin-liens.html">Liens</a><a href="admin-suivre.html">Suivre</a
+      ><a href="admin-forum.html">Forum · modération</a
+      ><a href="admin.html#storagePanel">Stockage</a
+      ><form method="dialog" class="ba-actions"
+        ><button autofocus>Fermer</button></form
+      ></dialog
+    ><script>
+      (() => {
+        const nav = document.querySelector(".ba-bottom"),
+          d = document.querySelector(".ba-more"),
+          admin = document.getElementById("admin");
+        function sync() {
+          const visible = !admin || !admin.classList.contains("hidden");
+          nav.hidden = !visible;
+          document.body.classList.toggle("ba-nav-ready", visible);
+        }
+        if (admin)
+          new MutationObserver(sync).observe(admin, {
+            attributes: true,
+            attributeFilter: ["class"],
+          });
+        sync();
+        nav.querySelector("button").onclick = () => {
+          if (d.showModal) d.showModal();
+          else location.href = "admin.html";
+        };
+        if (location.hash === "#storagePanel") {
+          const t = document.getElementById("storageToggle");
+          if (t && t.getAttribute("aria-expanded") === "false") t.click();
+        }
+      })();</script
+    ><script id="ba-badge-sync">
+      (() => {
+        const key = "baleti_admin_nav_counts_v1",
+          nav = document.querySelector(".ba-bottom"),
+          more = document.querySelector(".ba-more"),
+          home = document.querySelector(".admin-menu");
+        if (!nav || !more) return;
+        let counts = {};
+        try {
+          counts = JSON.parse(sessionStorage.getItem(key) || "{}") || {};
+        } catch (e) {}
+        const section = (a) =>
+          (a.getAttribute("href") || "").match(/^admin-([a-z]+)\.html/)?.[1];
+        const number = (v) => Math.max(0, Number(v) || 0);
+        function paint(el, n) {
+          let b = el.querySelector(".ba-nav-badge");
+          if (!b) {
+            b = document.createElement("span");
+            b.className = "ba-nav-badge";
+            el.append(b);
+          }
+          b.hidden = !n;
+          b.textContent = n > 99 ? "99+" : String(n);
+          b.setAttribute("aria-label", n + " notification(s)");
+        }
+        function draw() {
+          nav
+            .querySelectorAll("a")
+            .forEach((a) => paint(a, number(counts[section(a)])));
+          let total = 0;
+          more.querySelectorAll("a").forEach((a) => {
+            const n = number(counts[section(a)]);
+            total += n;
+            paint(a, n);
+          });
+          paint(nav.querySelector("button"), total);
+        }
+        function save() {
+          try {
+            sessionStorage.setItem(key, JSON.stringify(counts));
+          } catch (e) {}
+        }
+        function readBadge(b) {
+          if (b.hidden) return 0;
+          return (
+            Number((b.getAttribute("aria-label") || "").match(/^\d+/)?.[0]) ||
+            number(b.textContent)
+          );
+        }
+        if (home) {
+          const collect = () => {
+            home
+              .querySelectorAll("[data-badge],#forumUnreadBadge")
+              .forEach((b) => {
+                counts[b.dataset.badge || "forum"] = readBadge(b);
+              });
+            save();
+            draw();
+          };
+          new MutationObserver(collect).observe(home, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ["hidden", "aria-label"],
+          });
+          document.addEventListener("baleti:adminloaded", collect);
+          const logout = document.getElementById("logout");
+          logout?.addEventListener(
+            "click",
+            () => {
+              try {
+                sessionStorage.removeItem(key);
+              } catch (e) {}
+            },
+            { capture: true },
+          );
+        }
+        draw();
+      })();
+    </script></body
+  ></html
+>

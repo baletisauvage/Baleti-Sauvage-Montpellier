@@ -1,1 +1,834 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Liens — Administration Balèti Sauvage</title><style>*{box-sizing:border-box}body{margin:0;background:#f4f0e7;color:#17130d;font-family:Arial,sans-serif}.wrap{width:min(920px,92vw);margin:42px auto 80px}.card{background:transparent;border:0;border-top:1px solid #17130d;padding:26px 0;margin:0}h1,h2{font-family:Georgia,serif;font-weight:500;margin-top:0}h1{font-size:42px}h2{font-size:27px}input,button{width:100%;padding:10px 2px;margin:5px 0 12px;border:0;border-bottom:1px solid #17130d;border-radius:0;background:transparent;color:#17130d;font-size:15px}input:focus{outline:0;border-bottom-width:2px}button{width:auto;padding:9px 14px;border:1px solid #17130d;font-weight:800;cursor:pointer}.back{display:block;width:max-content;margin-bottom:28px;padding:0 0 5px;border-bottom:1px solid #17130d;color:#17130d;text-decoration:none;font-size:13px;font-weight:800}.hint{font-size:13px;opacity:.65}.status{padding:12px 0;border:0;border-bottom:1px solid #17130d;margin:10px 0;font-size:13px}.link-row{background:transparent;border:0;border-top:1px solid #17130d;padding:18px 0;margin:0}.link-row .actions{display:flex;gap:8px}.danger{border-color:#8b1d14;color:#8b1d14}.empty{padding:16px 0;border-top:1px solid #17130d}.secondary{background:transparent;color:#17130d}@media(max-width:600px){.wrap{width:90vw;margin-top:24px}.link-row .actions{flex-wrap:wrap}h1{font-size:34px}}</style><style id="baleti-admin-ui">.admin-menu-grid button{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.admin-menu-grid button svg{width:19px;height:19px;flex:none}.ba-bottom{display:none}.ba-dialog{box-sizing:border-box;width:min(420px,90vw);max-height:85vh;overflow:auto;background:#f4f0e7;color:#17130d;border:1px solid #62594c;border-radius:8px;padding:24px;font:16px/1.5 Arial,sans-serif}.ba-dialog::backdrop{background:#17130d88}.ba-dialog h2{font:500 24px Georgia,serif;margin:0 0 16px}.ba-dialog p{white-space:pre-wrap;overflow-wrap:anywhere}.ba-dialog .ba-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}.ba-dialog button{width:auto;min-height:44px;margin:0;padding:10px 16px;border:1px solid #17130d;background:transparent;color:#17130d;font:700 14px Arial,sans-serif}.ba-dialog button[value=yes]{background:#9b2118;color:white;border-color:#9b2118}.ba-dialog a{display:block;color:#17130d;padding:12px 0;border-bottom:1px solid #b9b1a3;text-decoration:none}.ba-dialog :focus-visible,.ba-bottom :focus-visible{outline:2px solid #9b2118;outline-offset:2px}@media(max-width:700px){body.ba-nav-ready{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}.ba-bottom{position:fixed;z-index:900;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#f4f0e7;border-top:1px solid #62594c;padding:5px 3px calc(5px + env(safe-area-inset-bottom,0px));box-shadow:0 -3px 12px #17130d12}.ba-bottom a,.ba-bottom button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:52px;min-width:0;width:100%;margin:0;padding:4px 0;border:0;background:transparent;color:#17130d;text-decoration:none;font:600 10px Arial,sans-serif;text-transform:none;letter-spacing:0}.ba-bottom svg{width:23px;height:23px}.ba-bottom [aria-current=page]{color:#9b2118}.ba-bottom[hidden],body:has(input:focus,textarea:focus,select:focus) .ba-bottom{display:none!important}}</style><script>window.baletiConfirm=function(message){if(!window.HTMLDialogElement||!HTMLDialogElement.prototype.showModal)return Promise.resolve(window.confirm(message));return new Promise(resolve=>{if(document.querySelector('.ba-confirm[open]')){resolve(false);return}const d=document.createElement('dialog');d.className='ba-dialog ba-confirm';d.setAttribute('aria-labelledby','ba-confirm-title');d.innerHTML='<h2 id="ba-confirm-title">Confirmation</h2><p></p><form method="dialog" class="ba-actions"><button value="no" autofocus>Annuler</button><button value="yes">Confirmer</button></form>';d.querySelector('p').textContent=message;const yes=d.querySelector('[value=yes]');yes.textContent=/supprimer/i.test(message)?'Supprimer':/masquer/i.test(message)?'Masquer':/refuser/i.test(message)?'Refuser':'Confirmer';const previous=document.activeElement;d.addEventListener('close',()=>{const ok=d.returnValue==='yes';d.remove();previous?.focus();resolve(ok)},{once:true});document.body.append(d);d.showModal()})};</script><style id="ba-badge-style">.admin-menu-grid button{position:relative;padding-right:34px}.admin-menu-grid .forum-unread{position:absolute;top:5px;right:5px;margin:0;min-width:18px;height:18px;padding:0 4px;font-size:10px;border:1px solid #f4f0e7}.ba-bottom a,.ba-bottom button,.ba-more a{position:relative}.ba-nav-badge{position:absolute;top:1px;left:calc(50% + 5px);min-width:17px;height:17px;padding:0 3px;box-sizing:border-box;border:1px solid #f4f0e7;border-radius:20px;background:#b91c1c;color:white;font:700 10px/15px Arial,sans-serif;text-align:center;pointer-events:none}.ba-nav-badge[hidden]{display:none!important}.ba-more a .ba-nav-badge{left:auto;right:0;top:12px}.ba-more a{padding-right:34px}</style><style id="ba-subpage-polish">.wrap{width:min(920px,92vw);margin:32px auto 80px}.ba-page-back{display:block;width:max-content;max-width:100%;margin:0 0 22px;padding:8px 0;color:#17130d;text-decoration:none;font:700 12px Arial,sans-serif;letter-spacing:.06em;border-bottom:1px solid #17130d}.ba-page-title{display:flex;align-items:center;gap:12px;margin:0 0 8px;font:500 clamp(28px,5vw,42px)/1.15 Georgia,serif;color:#17130d}.ba-page-title svg{width:29px;height:29px;flex:none}.ba-page-desc{font:14px/1.5 Arial,sans-serif;color:#62594c;margin:0 0 24px}.wrap button:not(.leaflet-control-zoom-in):not(.leaflet-control-zoom-out){min-height:44px}.wrap button:focus-visible,.wrap a:focus-visible,.wrap input:focus-visible,.wrap textarea:focus-visible,.wrap select:focus-visible{outline:2px solid #805100;outline-offset:2px}.wrap button:disabled{opacity:.5;cursor:not-allowed}.wrap button.ba-primary,.wrap button[type=submit],.wrap button[data-save],.wrap button[data-approve]{background:#17130d;color:#f4f0e7;border:1px solid #17130d}.wrap button.delete,.wrap button.danger,.wrap button[data-del],.wrap button[data-reject],.wrap button[data-off]{color:#9b2118;border-color:#9b2118;background:transparent}.wrap .photo-menu,.wrap .video-menu,.wrap .paper-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:18px 0}.wrap .photo-menu button,.wrap .video-menu button,.wrap .paper-menu button{width:100%;margin:0;min-height:48px}.wrap input[type=file]{width:100%;padding:18px 12px;border:1px dashed #9d9383;background:#fffdf7;border-radius:4px;font-size:14px}.wrap input[type=file]::file-selector-button{background:#17130d;color:#f4f0e7;border:0;padding:10px;font-weight:bold;margin-right:8px}.wrap input:not([type=checkbox]):not([type=radio]):not([type=file]),.wrap textarea,.wrap select{font-size:16px;max-width:100%}.wrap .next-menu button{text-align:left;padding:16px;min-height:76px}.wrap .next-menu small{display:block;font-weight:400;font-size:13px;line-height:1.4;margin-top:7px}.wrap .next-menu button[aria-pressed=true]{background:#17130d;color:#f4f0e7}@media(max-width:700px){.wrap{width:90vw;margin-top:24px}.ba-page-title{font-size:32px}.ba-page-desc{margin-bottom:20px}}</style></head><body><main class="wrap"><a class="ba-page-back" href="admin.html">← ADMINISTRATION</a><section class="card"><h1 class="ba-page-title"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m10 13 4-4m-6 7-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m2 1 2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0" transform="translate(1 0)"/></svg><span>Liens</span></h1><p class="ba-page-desc">Gérer les liens publiés sur le site.</p><p class="hint">Ajoute ici les liens qui doivent apparaître dans la rubrique LIENS du site public.</p><h2 id="ajouter">Ajouter un lien</h2><input id="title" maxlength="120" placeholder="Titre du lien (ex. Facebook, association, agenda…)"><input id="url" type="url" maxlength="1000" placeholder="https://…"><button class="ba-primary" id="add">AJOUTER LE LIEN</button><div id="status" class="status">Chargement…</div></section><section class="card"><h2 id="archives">Liens publiés</h2><div id="list"></div></section></main><script>const API='https://baleti-sauvage.baletisauvage.workers.dev',S=document.getElementById('status'),L=document.getElementById('list');let links=[];async function call(p,o={}){let r=await fetch(API+p,{credentials:'include',...o}),t=await r.text(),j;try{j=JSON.parse(t)}catch{throw Error('Réponse Worker invalide')}if(r.status===401){location.href='admin.html';throw Error('Connexion administrateur nécessaire.')}if(!r.ok||j.ok===false)throw Error(j.error||j.detail||('HTTP '+r.status));return j}async function save(nextLinks,msg){let j=await call('/api/links',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({links:nextLinks})});links=Array.isArray(j.links)?j.links:[];draw();S.textContent='✓ '+msg}function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function valid(title,url){return !!title&&/^https?:\/\//i.test(url)}function draw(){L.innerHTML=links.length?links.map((x,i)=>'<div class="link-row"><input maxlength="120" data-title="'+i+'" value="'+esc(x.title)+'" aria-label="Titre"><input type="url" maxlength="1000" data-url="'+i+'" value="'+esc(x.url)+'" aria-label="Adresse"><div class="actions"><button data-save="'+i+'">ENREGISTRER</button><button class="danger" data-del="'+i+'">SUPPRIMER</button></div></div>').join(''):'<div class="empty">Aucun lien pour le moment.</div>';document.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{let i=+b.dataset.save,title=document.querySelector('[data-title="'+i+'"]').value.trim(),url=document.querySelector('[data-url="'+i+'"]').value.trim();if(!valid(title,url)){S.textContent='Indique un titre et une adresse commençant par http:// ou https://';return}let next=links.slice();next[i]={title,url};try{await save(next,'Lien modifié.')}catch(e){S.textContent='× '+e.message}});document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{let i=+b.dataset.del;if(!await baletiConfirm('Supprimer ce lien ?'))return;let next=links.filter((_,n)=>n!==i);try{await save(next,'Lien supprimé.')}catch(e){S.textContent='× '+e.message}})}document.getElementById('add').onclick=async()=>{let title=document.getElementById('title').value.trim(),url=document.getElementById('url').value.trim();if(!valid(title,url)){S.textContent='Indique un titre et une adresse commençant par http:// ou https://';return}let next=[{title,url},...links];try{await save(next,'Lien ajouté au site public.');document.getElementById('title').value='';document.getElementById('url').value=''}catch(e){S.textContent='× '+e.message}};(async()=>{try{let j=await call('/api/admin?fields=settings');links=Array.isArray(j.settings?.links)?j.settings.links:[];draw();S.textContent=links.length+' lien(s) actuellement publié(s).'}catch(e){S.textContent='× '+e.message}})();</script><nav class="ba-bottom" aria-label="Navigation administrative" hidden><a href="admin.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z"/></svg><span>Admin</span></a><a href="admin-prochain.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg><span>Balèti</span></a><a href="admin-messages.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg><span>Messages</span></a><a href="admin-contacts.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/></svg><span>Contacts</span></a><button type="button" aria-haspopup="dialog" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Autres</span></button></nav><dialog class="ba-dialog ba-more" aria-labelledby="ba-more-title"><h2 id="ba-more-title">Autres rubriques</h2><a href="admin-presentation.html">Balèti Sauvage</a><a href="admin-photos.html">Photos</a><a href="admin-videos.html">Vidéos</a><a href="admin-papiers.html">Papiers</a><a href="admin-liens.html">Liens</a><a href="admin-suivre.html">Suivre</a><a href="admin-forum.html">Forum · modération</a><a href="admin.html#storagePanel">Stockage</a><form method="dialog" class="ba-actions"><button autofocus>Fermer</button></form></dialog><script>(()=>{const nav=document.querySelector('.ba-bottom'),d=document.querySelector('.ba-more'),admin=document.getElementById('admin');function sync(){const visible=!admin||!admin.classList.contains('hidden');nav.hidden=!visible;document.body.classList.toggle('ba-nav-ready',visible)}if(admin)new MutationObserver(sync).observe(admin,{attributes:true,attributeFilter:['class']});sync();nav.querySelector('button').onclick=()=>{if(d.showModal)d.showModal();else location.href='admin.html'};if(location.hash==='#storagePanel'){const t=document.getElementById('storageToggle');if(t&&t.getAttribute('aria-expanded')==='false')t.click()}})();</script><script id="ba-badge-sync">(()=>{const key='baleti_admin_nav_counts_v1',nav=document.querySelector('.ba-bottom'),more=document.querySelector('.ba-more'),home=document.querySelector('.admin-menu');if(!nav||!more)return;let counts={};try{counts=JSON.parse(sessionStorage.getItem(key)||'{}')||{}}catch(e){}const section=a=>(a.getAttribute('href')||'').match(/^admin-([a-z]+)\.html/)?.[1];const number=v=>Math.max(0,Number(v)||0);function paint(el,n){let b=el.querySelector('.ba-nav-badge');if(!b){b=document.createElement('span');b.className='ba-nav-badge';el.append(b)}b.hidden=!n;b.textContent=n>99?'99+':String(n);b.setAttribute('aria-label',n+' notification(s)')}function draw(){nav.querySelectorAll('a').forEach(a=>paint(a,number(counts[section(a)])));let total=0;more.querySelectorAll('a').forEach(a=>{const n=number(counts[section(a)]);total+=n;paint(a,n)});paint(nav.querySelector('button'),total)}function save(){try{sessionStorage.setItem(key,JSON.stringify(counts))}catch(e){}}function readBadge(b){if(b.hidden)return 0;return Number((b.getAttribute('aria-label')||'').match(/^\d+/)?.[0])||number(b.textContent)}if(home){const collect=()=>{home.querySelectorAll('[data-badge],#forumUnreadBadge').forEach(b=>{counts[b.dataset.badge||'forum']=readBadge(b)});save();draw()};new MutationObserver(collect).observe(home,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','aria-label']});document.addEventListener('baleti:adminloaded',collect);const logout=document.getElementById('logout');logout?.addEventListener('click',()=>{try{sessionStorage.removeItem(key)}catch(e){}},{capture:true});}draw()})();</script></body></html>
+<!doctype html>
+<html lang="fr"
+  ><head
+    ><meta charset="utf-8" /><meta
+      name="viewport"
+      content="width=device-width,initial-scale=1"
+    /><title>Liens — Administration Balèti Sauvage</title
+    ><style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f4f0e7;
+        color: #17130d;
+        font-family: Arial, sans-serif;
+      }
+      .wrap {
+        width: min(920px, 92vw);
+        margin: 42px auto 80px;
+      }
+      .card {
+        background: transparent;
+        border: 0;
+        border-top: 1px solid #17130d;
+        padding: 26px 0;
+        margin: 0;
+      }
+      h1,
+      h2 {
+        font-family: Georgia, serif;
+        font-weight: 500;
+        margin-top: 0;
+      }
+      h1 {
+        font-size: 42px;
+      }
+      h2 {
+        font-size: 27px;
+      }
+      input,
+      button {
+        width: 100%;
+        padding: 10px 2px;
+        margin: 5px 0 12px;
+        border: 0;
+        border-bottom: 1px solid #17130d;
+        border-radius: 0;
+        background: transparent;
+        color: #17130d;
+        font-size: 15px;
+      }
+      input:focus {
+        outline: 0;
+        border-bottom-width: 2px;
+      }
+      button {
+        width: auto;
+        padding: 9px 14px;
+        border: 1px solid #17130d;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .back {
+        display: block;
+        width: max-content;
+        margin-bottom: 28px;
+        padding: 0 0 5px;
+        border-bottom: 1px solid #17130d;
+        color: #17130d;
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 800;
+      }
+      .hint {
+        font-size: 13px;
+        opacity: 0.65;
+      }
+      .status {
+        padding: 12px 0;
+        border: 0;
+        border-bottom: 1px solid #17130d;
+        margin: 10px 0;
+        font-size: 13px;
+      }
+      .link-row {
+        background: transparent;
+        border: 0;
+        border-top: 1px solid #17130d;
+        padding: 18px 0;
+        margin: 0;
+      }
+      .link-row .actions {
+        display: flex;
+        gap: 8px;
+      }
+      .danger {
+        border-color: #8b1d14;
+        color: #8b1d14;
+      }
+      .empty {
+        padding: 16px 0;
+        border-top: 1px solid #17130d;
+      }
+      .secondary {
+        background: transparent;
+        color: #17130d;
+      }
+      @media (max-width: 600px) {
+        .wrap {
+          width: 90vw;
+          margin-top: 24px;
+        }
+        .link-row .actions {
+          flex-wrap: wrap;
+        }
+        h1 {
+          font-size: 34px;
+        }
+      }</style
+    ><style id="baleti-admin-ui">
+      .admin-menu-grid button {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex-wrap: wrap;
+      }
+      .admin-menu-grid button svg {
+        width: 19px;
+        height: 19px;
+        flex: none;
+      }
+      .ba-bottom {
+        display: none;
+      }
+      .ba-dialog {
+        box-sizing: border-box;
+        width: min(420px, 90vw);
+        max-height: 85vh;
+        overflow: auto;
+        background: #f4f0e7;
+        color: #17130d;
+        border: 1px solid #62594c;
+        border-radius: 8px;
+        padding: 24px;
+        font:
+          16px/1.5 Arial,
+          sans-serif;
+      }
+      .ba-dialog::backdrop {
+        background: #17130d88;
+      }
+      .ba-dialog h2 {
+        font:
+          500 24px Georgia,
+          serif;
+        margin: 0 0 16px;
+      }
+      .ba-dialog p {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .ba-dialog .ba-actions {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+      }
+      .ba-dialog button {
+        width: auto;
+        min-height: 44px;
+        margin: 0;
+        padding: 10px 16px;
+        border: 1px solid #17130d;
+        background: transparent;
+        color: #17130d;
+        font:
+          700 14px Arial,
+          sans-serif;
+      }
+      .ba-dialog button[value="yes"] {
+        background: #9b2118;
+        color: white;
+        border-color: #9b2118;
+      }
+      .ba-dialog a {
+        display: block;
+        color: #17130d;
+        padding: 12px 0;
+        border-bottom: 1px solid #b9b1a3;
+        text-decoration: none;
+      }
+      .ba-dialog :focus-visible,
+      .ba-bottom :focus-visible {
+        outline: 2px solid #9b2118;
+        outline-offset: 2px;
+      }
+      @media (max-width: 700px) {
+        body.ba-nav-ready {
+          padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+        }
+        .ba-bottom {
+          position: fixed;
+          z-index: 900;
+          bottom: 0;
+          left: 0;
+          right: 0;
+          display: grid;
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          background: #f4f0e7;
+          border-top: 1px solid #62594c;
+          padding: 5px 3px calc(5px + env(safe-area-inset-bottom, 0px));
+          box-shadow: 0 -3px 12px #17130d12;
+        }
+        .ba-bottom a,
+        .ba-bottom button {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 4px;
+          min-height: 52px;
+          min-width: 0;
+          width: 100%;
+          margin: 0;
+          padding: 4px 0;
+          border: 0;
+          background: transparent;
+          color: #17130d;
+          text-decoration: none;
+          font:
+            600 10px Arial,
+            sans-serif;
+          text-transform: none;
+          letter-spacing: 0;
+        }
+        .ba-bottom svg {
+          width: 23px;
+          height: 23px;
+        }
+        .ba-bottom [aria-current="page"] {
+          color: #9b2118;
+        }
+        .ba-bottom[hidden],
+        body:has(input:focus, textarea:focus, select:focus) .ba-bottom {
+          display: none !important;
+        }
+      }</style
+    ><script>
+      window.baletiConfirm = function (message) {
+        if (!window.HTMLDialogElement || !HTMLDialogElement.prototype.showModal)
+          return Promise.resolve(window.confirm(message));
+        return new Promise((resolve) => {
+          if (document.querySelector(".ba-confirm[open]")) {
+            resolve(false);
+            return;
+          }
+          const d = document.createElement("dialog");
+          d.className = "ba-dialog ba-confirm";
+          d.setAttribute("aria-labelledby", "ba-confirm-title");
+          d.innerHTML =
+            '<h2 id="ba-confirm-title">Confirmation</h2><p></p><form method="dialog" class="ba-actions"><button value="no" autofocus>Annuler</button><button value="yes">Confirmer</button></form>';
+          d.querySelector("p").textContent = message;
+          const yes = d.querySelector("[value=yes]");
+          yes.textContent = /supprimer/i.test(message)
+            ? "Supprimer"
+            : /masquer/i.test(message)
+              ? "Masquer"
+              : /refuser/i.test(message)
+                ? "Refuser"
+                : "Confirmer";
+          const previous = document.activeElement;
+          d.addEventListener(
+            "close",
+            () => {
+              const ok = d.returnValue === "yes";
+              d.remove();
+              previous?.focus();
+              resolve(ok);
+            },
+            { once: true },
+          );
+          document.body.append(d);
+          d.showModal();
+        });
+      };</script
+    ><style id="ba-badge-style">
+      .admin-menu-grid button {
+        position: relative;
+        padding-right: 34px;
+      }
+      .admin-menu-grid .forum-unread {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        margin: 0;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 4px;
+        font-size: 10px;
+        border: 1px solid #f4f0e7;
+      }
+      .ba-bottom a,
+      .ba-bottom button,
+      .ba-more a {
+        position: relative;
+      }
+      .ba-nav-badge {
+        position: absolute;
+        top: 1px;
+        left: calc(50% + 5px);
+        min-width: 17px;
+        height: 17px;
+        padding: 0 3px;
+        box-sizing: border-box;
+        border: 1px solid #f4f0e7;
+        border-radius: 20px;
+        background: #b91c1c;
+        color: white;
+        font:
+          700 10px/15px Arial,
+          sans-serif;
+        text-align: center;
+        pointer-events: none;
+      }
+      .ba-nav-badge[hidden] {
+        display: none !important;
+      }
+      .ba-more a .ba-nav-badge {
+        left: auto;
+        right: 0;
+        top: 12px;
+      }
+      .ba-more a {
+        padding-right: 34px;
+      }</style
+    ><style id="ba-subpage-polish">
+      .wrap {
+        width: min(920px, 92vw);
+        margin: 32px auto 80px;
+      }
+      .ba-page-back {
+        display: block;
+        width: max-content;
+        max-width: 100%;
+        margin: 0 0 22px;
+        padding: 8px 0;
+        color: #17130d;
+        text-decoration: none;
+        font:
+          700 12px Arial,
+          sans-serif;
+        letter-spacing: 0.06em;
+        border-bottom: 1px solid #17130d;
+      }
+      .ba-page-title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 0 0 8px;
+        font:
+          500 clamp(28px, 5vw, 42px) / 1.15 Georgia,
+          serif;
+        color: #17130d;
+      }
+      .ba-page-title svg {
+        width: 29px;
+        height: 29px;
+        flex: none;
+      }
+      .ba-page-desc {
+        font:
+          14px/1.5 Arial,
+          sans-serif;
+        color: #62594c;
+        margin: 0 0 24px;
+      }
+      .wrap
+        button:not(.leaflet-control-zoom-in):not(.leaflet-control-zoom-out) {
+        min-height: 44px;
+      }
+      .wrap button:focus-visible,
+      .wrap a:focus-visible,
+      .wrap input:focus-visible,
+      .wrap textarea:focus-visible,
+      .wrap select:focus-visible {
+        outline: 2px solid #805100;
+        outline-offset: 2px;
+      }
+      .wrap button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .wrap button.ba-primary,
+      .wrap button[type="submit"],
+      .wrap button[data-save],
+      .wrap button[data-approve] {
+        background: #17130d;
+        color: #f4f0e7;
+        border: 1px solid #17130d;
+      }
+      .wrap button.delete,
+      .wrap button.danger,
+      .wrap button[data-del],
+      .wrap button[data-reject],
+      .wrap button[data-off] {
+        color: #9b2118;
+        border-color: #9b2118;
+        background: transparent;
+      }
+      .wrap .photo-menu,
+      .wrap .video-menu,
+      .wrap .paper-menu {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin: 18px 0;
+      }
+      .wrap .photo-menu button,
+      .wrap .video-menu button,
+      .wrap .paper-menu button {
+        width: 100%;
+        margin: 0;
+        min-height: 48px;
+      }
+      .wrap input[type="file"] {
+        width: 100%;
+        padding: 18px 12px;
+        border: 1px dashed #9d9383;
+        background: #fffdf7;
+        border-radius: 4px;
+        font-size: 14px;
+      }
+      .wrap input[type="file"]::file-selector-button {
+        background: #17130d;
+        color: #f4f0e7;
+        border: 0;
+        padding: 10px;
+        font-weight: bold;
+        margin-right: 8px;
+      }
+      .wrap input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+      .wrap textarea,
+      .wrap select {
+        font-size: 16px;
+        max-width: 100%;
+      }
+      .wrap .next-menu button {
+        text-align: left;
+        padding: 16px;
+        min-height: 76px;
+      }
+      .wrap .next-menu small {
+        display: block;
+        font-weight: 400;
+        font-size: 13px;
+        line-height: 1.4;
+        margin-top: 7px;
+      }
+      .wrap .next-menu button[aria-pressed="true"] {
+        background: #17130d;
+        color: #f4f0e7;
+      }
+      @media (max-width: 700px) {
+        .wrap {
+          width: 90vw;
+          margin-top: 24px;
+        }
+        .ba-page-title {
+          font-size: 32px;
+        }
+        .ba-page-desc {
+          margin-bottom: 20px;
+        }
+      }
+    </style></head
+  ><body
+    ><main class="wrap"
+      ><a class="ba-page-back" href="admin.html">← ADMINISTRATION</a
+      ><section class="card"
+        ><h1 class="ba-page-title"
+          ><svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="m10 13 4-4m-6 7-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m2 1 2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0"
+              transform="translate(1 0)"
+            /></svg
+          ><span>Liens</span></h1
+        ><p class="ba-page-desc">Gérer les liens publiés sur le site.</p
+        ><p class="hint"
+          >Ajoute ici les liens qui doivent apparaître dans la rubrique LIENS du
+          site public.</p
+        ><h2 id="ajouter">Ajouter un lien</h2
+        ><input
+          id="title"
+          maxlength="120"
+          placeholder="Titre du lien (ex. Facebook, association, agenda…)"
+        /><input
+          id="url"
+          type="url"
+          maxlength="1000"
+          placeholder="https://…"
+        /><button class="ba-primary" id="add">AJOUTER LE LIEN</button
+        ><div id="status" class="status">Chargement…</div></section
+      ><section class="card"
+        ><h2 id="archives">Liens publiés</h2
+        ><div id="list"></div></section></main
+    ><script>
+      const API = "https://baleti-sauvage.baletisauvage.workers.dev",
+        S = document.getElementById("status"),
+        L = document.getElementById("list");
+      let links = [];
+      async function call(p, o = {}) {
+        let r = await fetch(API + p, { credentials: "include", ...o }),
+          t = await r.text(),
+          j;
+        try {
+          j = JSON.parse(t);
+        } catch {
+          throw Error("Réponse Worker invalide");
+        }
+        if (r.status === 401) {
+          location.href = "admin.html";
+          throw Error("Connexion administrateur nécessaire.");
+        }
+        if (!r.ok || j.ok === false)
+          throw Error(j.error || j.detail || "HTTP " + r.status);
+        return j;
+      }
+      async function save(nextLinks, msg) {
+        let j = await call("/api/links", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ links: nextLinks }),
+        });
+        links = Array.isArray(j.links) ? j.links : [];
+        draw();
+        S.textContent = "✓ " + msg;
+      }
+      function esc(s) {
+        return String(s ?? "").replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[c],
+        );
+      }
+      function valid(title, url) {
+        return !!title && /^https?:\/\//i.test(url);
+      }
+      function draw() {
+        L.innerHTML = links.length
+          ? links
+              .map(
+                (x, i) =>
+                  '<div class="link-row"><input maxlength="120" data-title="' +
+                  i +
+                  '" value="' +
+                  esc(x.title) +
+                  '" aria-label="Titre"><input type="url" maxlength="1000" data-url="' +
+                  i +
+                  '" value="' +
+                  esc(x.url) +
+                  '" aria-label="Adresse"><div class="actions"><button data-save="' +
+                  i +
+                  '">ENREGISTRER</button><button class="danger" data-del="' +
+                  i +
+                  '">SUPPRIMER</button></div></div>',
+              )
+              .join("")
+          : '<div class="empty">Aucun lien pour le moment.</div>';
+        document.querySelectorAll("[data-save]").forEach(
+          (b) =>
+            (b.onclick = async () => {
+              let i = +b.dataset.save,
+                title = document
+                  .querySelector('[data-title="' + i + '"]')
+                  .value.trim(),
+                url = document
+                  .querySelector('[data-url="' + i + '"]')
+                  .value.trim();
+              if (!valid(title, url)) {
+                S.textContent =
+                  "Indique un titre et une adresse commençant par http:// ou https://";
+                return;
+              }
+              let next = links.slice();
+              next[i] = { title, url };
+              try {
+                await save(next, "Lien modifié.");
+              } catch (e) {
+                S.textContent = "× " + e.message;
+              }
+            }),
+        );
+        document.querySelectorAll("[data-del]").forEach(
+          (b) =>
+            (b.onclick = async () => {
+              let i = +b.dataset.del;
+              if (!(await baletiConfirm("Supprimer ce lien ?"))) return;
+              let next = links.filter((_, n) => n !== i);
+              try {
+                await save(next, "Lien supprimé.");
+              } catch (e) {
+                S.textContent = "× " + e.message;
+              }
+            }),
+        );
+      }
+      document.getElementById("add").onclick = async () => {
+        let title = document.getElementById("title").value.trim(),
+          url = document.getElementById("url").value.trim();
+        if (!valid(title, url)) {
+          S.textContent =
+            "Indique un titre et une adresse commençant par http:// ou https://";
+          return;
+        }
+        let next = [{ title, url }, ...links];
+        try {
+          await save(next, "Lien ajouté au site public.");
+          document.getElementById("title").value = "";
+          document.getElementById("url").value = "";
+        } catch (e) {
+          S.textContent = "× " + e.message;
+        }
+      };
+      (async () => {
+        try {
+          let j = await call("/api/admin?fields=settings");
+          links = Array.isArray(j.settings?.links) ? j.settings.links : [];
+          draw();
+          S.textContent = links.length + " lien(s) actuellement publié(s).";
+        } catch (e) {
+          S.textContent = "× " + e.message;
+        }
+      })();</script
+    ><nav class="ba-bottom" aria-label="Navigation administrative" hidden
+      ><a href="admin.html"
+        ><svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z" /></svg
+        ><span>Admin</span></a
+      ><a href="admin-prochain.html"
+        ><svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="3" y="5" width="18" height="16" rx="2" />
+          <path d="M7 3v4m10-4v4M3 10h18" /></svg
+        ><span>Balèti</span></a
+      ><a href="admin-messages.html"
+        ><svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <path d="m3 6 9 7 9-7" /></svg
+        ><span>Messages</span></a
+      ><a href="admin-contacts.html"
+        ><svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="9" cy="8" r="3" />
+          <path
+            d="M3 20v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"
+          /></svg
+        ><span>Contacts</span></a
+      ><button type="button" aria-haspopup="dialog" aria-current="page"
+        ><svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M4 6h16M4 12h16M4 18h16" /></svg
+        ><span>Autres</span></button
+      ></nav
+    ><dialog class="ba-dialog ba-more" aria-labelledby="ba-more-title"
+      ><h2 id="ba-more-title">Autres rubriques</h2
+      ><a href="admin-presentation.html">Balèti Sauvage</a
+      ><a href="admin-photos.html">Photos</a
+      ><a href="admin-videos.html">Vidéos</a
+      ><a href="admin-papiers.html">Papiers</a
+      ><a href="admin-liens.html">Liens</a><a href="admin-suivre.html">Suivre</a
+      ><a href="admin-forum.html">Forum · modération</a
+      ><a href="admin.html#storagePanel">Stockage</a
+      ><form method="dialog" class="ba-actions"
+        ><button autofocus>Fermer</button></form
+      ></dialog
+    ><script>
+      (() => {
+        const nav = document.querySelector(".ba-bottom"),
+          d = document.querySelector(".ba-more"),
+          admin = document.getElementById("admin");
+        function sync() {
+          const visible = !admin || !admin.classList.contains("hidden");
+          nav.hidden = !visible;
+          document.body.classList.toggle("ba-nav-ready", visible);
+        }
+        if (admin)
+          new MutationObserver(sync).observe(admin, {
+            attributes: true,
+            attributeFilter: ["class"],
+          });
+        sync();
+        nav.querySelector("button").onclick = () => {
+          if (d.showModal) d.showModal();
+          else location.href = "admin.html";
+        };
+        if (location.hash === "#storagePanel") {
+          const t = document.getElementById("storageToggle");
+          if (t && t.getAttribute("aria-expanded") === "false") t.click();
+        }
+      })();</script
+    ><script id="ba-badge-sync">
+      (() => {
+        const key = "baleti_admin_nav_counts_v1",
+          nav = document.querySelector(".ba-bottom"),
+          more = document.querySelector(".ba-more"),
+          home = document.querySelector(".admin-menu");
+        if (!nav || !more) return;
+        let counts = {};
+        try {
+          counts = JSON.parse(sessionStorage.getItem(key) || "{}") || {};
+        } catch (e) {}
+        const section = (a) =>
+          (a.getAttribute("href") || "").match(/^admin-([a-z]+)\.html/)?.[1];
+        const number = (v) => Math.max(0, Number(v) || 0);
+        function paint(el, n) {
+          let b = el.querySelector(".ba-nav-badge");
+          if (!b) {
+            b = document.createElement("span");
+            b.className = "ba-nav-badge";
+            el.append(b);
+          }
+          b.hidden = !n;
+          b.textContent = n > 99 ? "99+" : String(n);
+          b.setAttribute("aria-label", n + " notification(s)");
+        }
+        function draw() {
+          nav
+            .querySelectorAll("a")
+            .forEach((a) => paint(a, number(counts[section(a)])));
+          let total = 0;
+          more.querySelectorAll("a").forEach((a) => {
+            const n = number(counts[section(a)]);
+            total += n;
+            paint(a, n);
+          });
+          paint(nav.querySelector("button"), total);
+        }
+        function save() {
+          try {
+            sessionStorage.setItem(key, JSON.stringify(counts));
+          } catch (e) {}
+        }
+        function readBadge(b) {
+          if (b.hidden) return 0;
+          return (
+            Number((b.getAttribute("aria-label") || "").match(/^\d+/)?.[0]) ||
+            number(b.textContent)
+          );
+        }
+        if (home) {
+          const collect = () => {
+            home
+              .querySelectorAll("[data-badge],#forumUnreadBadge")
+              .forEach((b) => {
+                counts[b.dataset.badge || "forum"] = readBadge(b);
+              });
+            save();
+            draw();
+          };
+          new MutationObserver(collect).observe(home, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ["hidden", "aria-label"],
+          });
+          document.addEventListener("baleti:adminloaded", collect);
+          const logout = document.getElementById("logout");
+          logout?.addEventListener(
+            "click",
+            () => {
+              try {
+                sessionStorage.removeItem(key);
+              } catch (e) {}
+            },
+            { capture: true },
+          );
+        }
+        draw();
+      })();
+    </script></body
+  ></html
+>
