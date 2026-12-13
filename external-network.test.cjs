@@ -55,5 +55,18 @@ globalThis.fetch = async (input, init = {}) => {
   await v71GalleryDelete(b2,'photos','test.jpg');
   assert.equal(writes,1);
   console.log('OK: real B2 authorization and gallery deletion tested with simulated network');
+  row = null;
+  const bytes = new Uint8Array([255,216,255,217]);
+  const upload = 'https://example.invalid/upload';
+  routes.set('POST https://example.invalid/b2api/v3/b2_get_upload_url',()=>response({uploadUrl:upload,authorizationToken:'fake-upload'}));
+  await assert.rejects(v71GalleryPut(b2,'photos','test.jpg',bytes,'image/jpeg'), /External network blocked/);
+  assert.equal(writes,1);
+  routes.set('POST '+upload,()=>response({fileId:'fake-id',fileName:'media/photos/wrong.jpg'}));
+  await assert.rejects(v71GalleryPut(b2,'photos','test.jpg',bytes,'image/jpeg'), /Réponse B2 invalide/);
+  assert.equal(writes,1);
+  routes.set('POST '+upload,()=>response({fileId:'fake-id',fileName:'media/photos/test.jpg'}));
+  assert.equal(await v71GalleryPut(b2,'photos','test.jpg',bytes,'image/jpeg'),'media:photos:test.jpg');
+  assert.equal(writes,2);
+  console.log('OK: actual B2 upload rejects blocked and mismatched responses before indexing');
   console.log('OK: external fetch denied by default; explicit simulation works');
 })().catch(e => { console.error(e); process.exitCode = 1; });
