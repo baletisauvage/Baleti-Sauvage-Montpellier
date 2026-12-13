@@ -21,5 +21,14 @@ globalThis.fetch = async (input, init = {}) => {
   routes.set('POST ' + url, () => new Response(JSON.stringify({id:'simulated'})));
   assert.equal((await (await fetch(url,{method:'POST'})).json()).id,'simulated');
   assert.equal(calls.length,5);
+  const {gh} = require('./worker/github.js');
+  const env = {GITHUB_TOKEN:'fake-test-token'};
+  const target = 'https://api.github.com/repos/baletisauvage/Baleti-Sauvage-Montpellier/contents/test-fixture.json';
+  await assert.rejects(gh(env,'test-fixture.json','DELETE',{branch:'main',sha:'fake'}), /External network blocked/);
+  assert.equal(calls.at(-1),'DELETE '+target);
+  routes.set('GET '+target,()=>new Response(JSON.stringify({sha:'fake',content:'W10='})));
+  assert.equal((await gh(env,'test-fixture.json')).sha,'fake');
+  await assert.rejects(gh({},'test-fixture.json'), /GITHUB_TOKEN/);
+  console.log('OK: real GitHub helper tested without network');
   console.log('OK: external fetch denied by default; explicit simulation works');
 })().catch(e => { console.error(e); process.exitCode = 1; });
