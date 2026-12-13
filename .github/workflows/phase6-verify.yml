@@ -29,3 +29,24 @@ jobs:
           console.log('PASS executable AST unchanged');
           EOF
           npx --yes wrangler@3.90.0 deploy worker.js --config wrangler.jsonc --dry-run --outdir /tmp/phase6-bundle
+      - name: Compare compiled Worker sizes against original baseline
+        run: |
+          git worktree add --detach /tmp/phase6-baseline 1e6cdb786faa626e055369f6605a1111a4098893
+          (cd /tmp/phase6-baseline && npx --yes wrangler@3.90.0 deploy worker.js --config wrangler.jsonc --dry-run --outdir /tmp/phase6-baseline-bundle)
+          node --input-type=module <<'EOF'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import {gzipSync} from 'node:zlib';
+          import assert from 'node:assert/strict';
+          const measure=dir=>{
+            const files=fs.readdirSync(dir,{recursive:true}).filter(f=>/\.(js|mjs)$/.test(f));
+            assert.ok(files.length,'No compiled JavaScript found');
+            return files.reduce((a,f)=>{const b=fs.readFileSync(path.join(dir,f));return {raw:a.raw+b.length,gzip:a.gzip+gzipSync(b).length}}, {raw:0,gzip:0});
+          };
+          const before=measure('/tmp/phase6-baseline-bundle'),after=measure('/tmp/phase6-bundle');
+          const report=JSON.stringify({before,after,delta:{raw:after.raw-before.raw,gzip:after.gzip-before.gzip}},null,2);
+          console.log(report);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'### Compiled Worker size (bytes)\n\n```json\n'+report+'\n```\n');
+          assert.ok(after.raw<=before.raw,'Raw bundle increased');
+          assert.ok(after.gzip<=before.gzip,'Gzip bundle increased');
+          EOF
