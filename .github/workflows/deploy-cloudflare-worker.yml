@@ -39,6 +39,7 @@ jobs:
           node storage-quota.test.cjs
           node external-network.test.cjs
           node frontend-syntax.test.cjs
+          node admin-media.test.cjs
       - name: Check Worker bundle without deploying
         run: npx --yes wrangler@3.90.0 deploy worker.js --config wrangler.jsonc --dry-run --outdir /tmp/baleti-worker-bundle
   deploy:
