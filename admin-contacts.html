@@ -329,11 +329,6 @@
               "'": "&#39;",
             })[c],
         );
-      function date(s) {
-        if (!s) return "";
-        let d = new Date(String(s).replace(" ", "T") + "Z");
-        return isNaN(d) ? esc(s) : d.toLocaleString("fr-FR");
-      }
       function emailKey(v) {
         let s = String(v || "")
             .trim()
