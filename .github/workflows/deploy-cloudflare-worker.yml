@@ -9,6 +9,8 @@ on:
       - "**/*.html"
       - "**/*.css"
       - "wrangler.jsonc"
+      - "wrangler.test.jsonc"
+      - "robots.txt"
       - ".github/workflows/deploy-cloudflare-worker.yml"
   pull_request:
     branches: [main]
@@ -18,6 +20,8 @@ on:
       - "**/*.html"
       - "**/*.css"
       - "wrangler.jsonc"
+      - "wrangler.test.jsonc"
+      - "robots.txt"
       - ".github/workflows/deploy-cloudflare-worker.yml"
   workflow_dispatch:
 
@@ -43,6 +47,8 @@ jobs:
           node validation.test.cjs
       - name: Check Worker bundle without deploying
         run: npx --yes wrangler@3.90.0 deploy worker.js --config wrangler.jsonc --dry-run --outdir /tmp/baleti-worker-bundle
+      - name: Validate isolated test configuration
+        run: npx --yes wrangler@3.90.0 deploy worker.js --config wrangler.test.jsonc --dry-run --outdir /tmp/baleti-test-bundle
   deploy:
     needs: verify
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

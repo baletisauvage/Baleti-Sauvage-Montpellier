@@ -26,5 +26,16 @@ const {auth,hash,safe,blocked}=require('./worker/auth.js');
  row={expires_at:0};assert.equal(await auth(req(token),env),false);
  row=null;assert.equal(await auth(req(token),env),false);
  assert.equal(await auth(req(token),{}),false);
+ const {forumRoute}=require('./worker/forum.js');
+ const site='https://baletisauvage.github.io';
+ const forum=(path,method,origin)=>new Request('https://example.invalid'+path,{method,headers:origin?{Origin:origin}:{},...(method==='POST'?{body:'{}'}:{})});
+ const denyDB={DB:{prepare(){throw Error('Unexpected database access')}}};
+ for(const path of ['/api/forum','/api/forum/moderate']){
+  for(const origin of [undefined,'https://example.invalid'])assert.equal((await forumRoute(forum(path,'POST',origin),denyDB,async()=>true)).status,403);
+ }
+ assert.equal((await forumRoute(forum('/api/forum/moderate','POST',site),denyDB,async()=>false)).status,403);
+ assert.equal((await forumRoute(forum('/api/forum/admin','GET',site),denyDB,async()=>false)).status,403);
+ assert.equal((await forumRoute(forum('/api/forum','OPTIONS',site),denyDB,async()=>false)).status,204);
+ assert.equal((await forumRoute(forum('/api/forum','GET'),{DB:{prepare(){return {bind(){return {all:async()=>({results:[]})}}}}}},async()=>false)).status,200);
  console.log('PASS validation and session security');
 })().catch(e=>{console.error(e);process.exitCode=1});
