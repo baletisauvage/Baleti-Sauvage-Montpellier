@@ -24,7 +24,7 @@ function cleanLinks(v) {
             .trim()
             .slice(0, 1e3),
         }))
-        .filter((x) => x.title && /^https?:\/\//i.test(x.url))
+        .filter((x) => x.title && validHttpUrl(x.url))
     : [];
 }
 
