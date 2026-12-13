@@ -11,6 +11,12 @@ for(const page of ['admin-photos.html','admin-videos.html','admin-papiers.html']
  const anchor={click(){clicks++},remove(){}};
  const ctx=vm.createContext({api:'https://example.invalid',encodeURIComponent,fetch:async(url,options)=>{requests.push({url,credentials:options.credentials});assert.equal(button.disabled,true);return {ok:status===200,status,blob:async()=>({})}},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL:u=>revoked.push(u)},document:{createElement:()=>anchor,body:{append(){}}},setTimeout:(fn,ms)=>{assert.equal(ms,60000);fn()},alert:m=>alerts.push(m)});
  vm.runInContext(sort+'\n'+download,ctx);
+ const sameDay=[{id:1,date:'2026-01-01'},{id:2,date:'2026-01-01T00:00:00'}];
+ assert.equal(Array.from(ctx.chronoAdmin(sameDay,'date'),x=>x.id).join(','),'1,2');
+ const {chronologicalMedia}=require('./worker/media.js');
+ const workerItems=sameDay.map(x=>({...x}));
+ assert.equal(chronologicalMedia(workerItems,'date'),workerItems);
+ assert.equal(workerItems.map(x=>x.id).join(','),'1,2');
  const items=[{id:1,date:'2025-01-01'},{id:2,date_media:'2026-02-01'},{id:3,ajouteLe:'2025-05-01'},{id:4}];
  assert.equal(Array.from(ctx.chronoAdmin(items,'date'),x=>x.id).join(','),'2,3,1,4');
  assert.equal(items.map(x=>x.id).join(','),'1,2,3,4');
