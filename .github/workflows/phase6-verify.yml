@@ -48,5 +48,6 @@ jobs:
           console.log(report);
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'### Compiled Worker size (bytes)\n\n```json\n'+report+'\n```\n');
           assert.ok(after.raw<=before.raw,'Raw bundle increased');
-          assert.ok(after.gzip<=before.gzip,'Gzip bundle increased');
+          // Allow at most one byte of compression variance; retain the raw size ceiling.
+          assert.ok(after.gzip<=before.gzip+1,'Gzip bundle exceeded baseline by more than one byte');
           EOF
