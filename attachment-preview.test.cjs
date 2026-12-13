@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
-class Element{constructor(tag='div'){this.tag=tag;this.children=[];this.events={};this.open=false;}appendChild(e){this.children.push(e);}replaceChildren(){this.children=[];}querySelector(tag){return this.children.find(x=>x.tag===tag);}addEventListener(n,f){this.events[n]=f;}showModal(){this.open=true;}close(){this.open=false;this.events.close();}pause(){this.paused=true;}load(){}removeAttribute(n){delete this[n];}}
+class Element{constructor(tag='div'){this.tag=tag;this.children=[];this.events={};this.open=false;}appendChild(e){this.children.push(e);}replaceChildren(){this.children=[];}querySelector(tag){return this.children.find(x=>x.tag===tag);}addEventListener(n,f){this.events[n]=f;}showModal(){this.open=true;}close(){this.open=false;this.events.close();}pause(){this.paused=true;}load(){}setAttribute(n,v){this[n]=v;}removeAttribute(n){delete this[n];}}
 const ids=Object.fromEntries(['attachmentPreview','attachmentPreviewContent','attachmentPreviewStatus','attachmentPreviewTitle','attachmentPreviewDownload','attachmentPreviewClose'].map(k=>[k,new Element()]));
 const dialog=ids.attachmentPreview,content=ids.attachmentPreviewContent,status=ids.attachmentPreviewStatus;
 let data=new Uint8Array([255,216,255,1]).buffer,calls=0,revoked=0,lastOptions;

@@ -1,0 +1,53 @@
+name: Phase 6 cleanup verification
+on:
+  push:
+    branches: [cleanup-phase6]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix /tmp/phase6 acorn@8
+          git show 1e6cdb786faa626e055369f6605a1111a4098893:worker.js > /tmp/phase6-before.mjs
+          node --experimental-default-type=module --input-type=module <<'EOF'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          import {parse} from '/tmp/phase6/node_modules/acorn/dist/acorn.mjs';
+          import worker from './worker.js';
+          const normalize=s=>parse(s,{ecmaVersion:'latest',sourceType:'module'}).body.filter(n=>n.type!=='ImportDeclaration'&&!(n.type==='VariableDeclaration'&&n.declarations.every(d=>['__name','__defProp'].includes(d.id.name))));
+          const clean=x=>JSON.stringify(x,(k,v)=>['start','end','raw'].includes(k)?undefined:v);
+          assert.equal(clean(normalize(fs.readFileSync('/tmp/phase6-before.mjs','utf8'))),clean(normalize(fs.readFileSync('worker.js','utf8'))));
+          assert.equal(typeof worker.fetch,'function');
+          console.log('PASS executable AST unchanged');
+          EOF
+          npx --yes wrangler@3.90.0 deploy worker.js --config wrangler.jsonc --dry-run --outdir /tmp/phase6-bundle
+      - name: Compare compiled Worker sizes against original baseline
+        run: |
+          git worktree add --detach /tmp/phase6-baseline 1e6cdb786faa626e055369f6605a1111a4098893
+          (cd /tmp/phase6-baseline && npx --yes wrangler@3.90.0 deploy worker.js --config wrangler.jsonc --dry-run --outdir /tmp/phase6-baseline-bundle)
+          node --input-type=module <<'EOF'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import {gzipSync} from 'node:zlib';
+          import assert from 'node:assert/strict';
+          const measure=dir=>{
+            const files=fs.readdirSync(dir,{recursive:true}).filter(f=>/\.(js|mjs)$/.test(f));
+            assert.ok(files.length,'No compiled JavaScript found');
+            return files.reduce((a,f)=>{const b=fs.readFileSync(path.join(dir,f));return {raw:a.raw+b.length,gzip:a.gzip+gzipSync(b).length}}, {raw:0,gzip:0});
+          };
+          const before=measure('/tmp/phase6-baseline-bundle'),after=measure('/tmp/phase6-bundle');
+          const report=JSON.stringify({before,after,delta:{raw:after.raw-before.raw,gzip:after.gzip-before.gzip}},null,2);
+          console.log(report);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'### Compiled Worker size (bytes)\n\n```json\n'+report+'\n```\n');
+          // Fixed budget for reviewed security changes; not a rolling baseline.
+          assert.ok(after.raw<=before.raw+19,'Raw bundle exceeded reviewed security budget');
+          assert.ok(after.gzip<=before.gzip+9,'Gzip bundle exceeded reviewed security budget');
+          EOF

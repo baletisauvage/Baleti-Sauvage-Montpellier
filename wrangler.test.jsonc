@@ -1,0 +1,17 @@
+{
+  "name": "baleti-sauvage-local-test",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-02",
+  "workers_dev": false,
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "baleti-sauvage-test-v71",
+      "database_id": "e1d784a9-1d5a-42cc-91a2-f47ee82b9aa8"
+    }
+  ],
+  "vars": {
+    "CONTACT_OPTIN_MODE": "direct"
+  }
+}

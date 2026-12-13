@@ -23,7 +23,7 @@ async function forumRoute(request, env, isAdmin) {
   const now = Date.now(),
     ttl = 72 * 60 * 60 * 1000;
   const origin = request.headers.get("Origin");
-  if (origin && origin !== "https://baletisauvage.github.io")
+  if ((origin || request.method !== "GET") && origin !== "https://baletisauvage.github.io")
     return apiError(respond, "Origine non autorisée", 403);
   if (request.method === "OPTIONS")
     return new Response(null, {

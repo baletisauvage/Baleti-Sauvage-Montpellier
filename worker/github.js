@@ -1,14 +1,4 @@
 import { GH_OWNER, GH_REPO, GH_BRANCH, PHOTO_MANIFEST, VIDEO_MANIFEST, PAPER_MANIFEST } from "./config.js";
-function b64(a) {
-  let s = "";
-
-  for (let i = 0; i < a.length; i += 32768)
-    s += String.fromCharCode(...a.subarray(i, i + 32768));
-
-  return btoa(s);
-}
-
-
 function from64(s) {
   const b = atob(String(s || "").replace(/\n/g, "")),
     a = new Uint8Array(b.length);
@@ -131,4 +121,4 @@ async function saveArray(env, path, items, sha, message) {
 }
 
 
-export { b64, from64, gh, arrayData, saveArray };
+export { from64, gh, arrayData, saveArray };

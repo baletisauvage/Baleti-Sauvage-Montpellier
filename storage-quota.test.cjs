@@ -1,12 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const worker=fs.readFileSync('worker.js','utf8');
-const start=worker.indexOf('// Storage monitoring:');
-const end=worker.indexOf('var COOKIE =',start);
-assert(start>=0 && end>start);
-const source=worker.slice(start,end);
-const ctx={console,Date,Number,JSON,Set,Math,btoa:s=>Buffer.from(s).toString('base64')};
-vm.createContext(ctx);vm.runInContext(source+'\nglobalThis.testQuota={storageBudget,storageB2,storageCached};',ctx);
-const {storageBudget,storageB2,storageCached}=ctx.testQuota;
+const {storageBudget,storageB2,storageCached}=require('./worker/storage.js');
+const ctx=globalThis;
 const response=data=>({ok:true,json:async()=>data});
 (async()=>{
  for(const [n,level] of [[799,'ok'],[800,'warning'],[949,'warning'],[950,'critical'],[999,'critical'],[1000,'exceeded'],[1100,'exceeded']])assert.equal(storageBudget(n,1000).level,level);

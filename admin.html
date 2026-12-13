@@ -1,7 +1,9 @@
 <!doctype html>
 <html lang="fr"
   ><head
-    ><meta charset="utf-8" /><meta
+    >
+    <meta name="robots" content="noindex">
+<meta charset="utf-8" /><meta
       name="viewport"
       content="width=device-width,initial-scale=1"
     /><title>Administration — Balèti Sauvage</title
@@ -848,15 +850,6 @@
         if (!x && d <= n) x = 7;
         d.setDate(d.getDate() + x);
         return d;
-      }
-      function iso(d) {
-        return (
-          d.getFullYear() +
-          "-" +
-          String(d.getMonth() + 1).padStart(2, "0") +
-          "-" +
-          String(d.getDate()).padStart(2, "0")
-        );
       }
       function parisTimestamp(date, time) {
         const m = /^(\d{1,2}):(\d{2})/.exec(String(time || ""));

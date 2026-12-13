@@ -1,0 +1,41 @@
+const assert=require('node:assert/strict');
+const {validHttpUrl,cleanLinks,validEmail,normalizePhone,coordsOK}=require('./worker/validation.js');
+const {auth,hash,safe,blocked}=require('./worker/auth.js');
+(async()=>{
+ const good=['https://example.org/a','http://example.org'];
+ const bad=['https://','https://user:pass@example.org','javascript:alert(1)','ftp://example.org','https://[invalid]'];
+ for(const url of good)assert.equal(validHttpUrl(url),true);
+ for(const url of bad)assert.equal(validHttpUrl(url),false);
+ assert.deepEqual(cleanLinks([...good,...bad].map(url=>({title:'Lien',url}))).map(x=>x.url),good);
+ assert.deepEqual(cleanLinks(null),[]);
+ assert.equal(cleanLinks(Array.from({length:60},()=>({title:'Lien',url:good[0]}))).length,50);
+ assert.equal(validEmail('test@example.org'),true);
+ assert.equal(validEmail('invalid'),false);
+ assert.equal(normalizePhone('+33 6 12 34 56 78'),'0612345678');
+ assert.equal(normalizePhone('123'),'');
+ assert.equal(coordsOK(90,-180),true);
+ assert.equal(coordsOK(91,0),false);
+ assert.equal(coordsOK('',0),false);
+ assert.equal(safe('abc','abc'),true);assert.equal(safe('abc','abd'),false);
+ const token='a'.repeat(64), expected=await hash(token);
+ let row={expires_at:Math.floor(Date.now()/1000)+3600},queries=0;
+ const env={DB:{prepare(sql){queries++;return {bind(key){assert.equal(key,expected);return {first:async()=>row}}}}}};
+ const req=t=>new Request('https://example.invalid',{headers:{Cookie:'baleti_admin='+t}});
+ assert.equal(await auth(req('invalid'),env),false);assert.equal(queries,0);
+ assert.equal(await auth(req(token),env),true);
+ row={expires_at:0};assert.equal(await auth(req(token),env),false);
+ row=null;assert.equal(await auth(req(token),env),false);
+ assert.equal(await auth(req(token),{}),false);
+ const {forumRoute}=require('./worker/forum.js');
+ const site='https://baletisauvage.github.io';
+ const forum=(path,method,origin)=>new Request('https://example.invalid'+path,{method,headers:origin?{Origin:origin}:{},...(method==='POST'?{body:'{}'}:{})});
+ const denyDB={DB:{prepare(){throw Error('Unexpected database access')}}};
+ for(const path of ['/api/forum','/api/forum/moderate']){
+  for(const origin of [undefined,'https://example.invalid'])assert.equal((await forumRoute(forum(path,'POST',origin),denyDB,async()=>true)).status,403);
+ }
+ assert.equal((await forumRoute(forum('/api/forum/moderate','POST',site),denyDB,async()=>false)).status,403);
+ assert.equal((await forumRoute(forum('/api/forum/admin','GET',site),denyDB,async()=>false)).status,403);
+ assert.equal((await forumRoute(forum('/api/forum','OPTIONS',site),denyDB,async()=>false)).status,204);
+ assert.equal((await forumRoute(forum('/api/forum','GET'),{DB:{prepare(){return {bind(){return {all:async()=>({results:[]})}}}}}},async()=>false)).status,200);
+ console.log('PASS validation and session security');
+})().catch(e=>{console.error(e);process.exitCode=1});

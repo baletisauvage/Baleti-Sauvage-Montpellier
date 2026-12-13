@@ -1,7 +1,9 @@
 <!doctype html>
 <html lang="fr"
   ><head
-    ><meta charset="utf-8" /><meta
+    >
+    <meta name="robots" content="noindex">
+<meta charset="utf-8" /><meta
       name="viewport"
       content="width=device-width,initial-scale=1"
     /><title>Contacts — Administration Balèti Sauvage</title
@@ -329,11 +331,6 @@
               "'": "&#39;",
             })[c],
         );
-      function date(s) {
-        if (!s) return "";
-        let d = new Date(String(s).replace(" ", "T") + "Z");
-        return isNaN(d) ? esc(s) : d.toLocaleString("fr-FR");
-      }
       function emailKey(v) {
         let s = String(v || "")
             .trim()
