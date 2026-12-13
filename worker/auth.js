@@ -24,11 +24,6 @@ async function hash(s) {
 }
 
 
-async function signature(p) {
-  return hash("Baleti Sauvage administration|" + p);
-}
-
-
 async function auth(req, env) {
   const m = (req.headers.get("Cookie") || "").match(
     /(?:^|;\s*)baleti_admin=([^;]+)/,
@@ -99,4 +94,4 @@ async function fail(env, k) {
 
 
 
-export { safe, hash, signature, auth, rateKey, blocked, fail, WINDOW, MAX_FAIL };
+export { safe, hash, auth, rateKey, blocked, fail, WINDOW, MAX_FAIL };
