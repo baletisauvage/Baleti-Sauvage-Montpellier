@@ -2,6 +2,7 @@
   "name": "baleti-sauvage",
   "main": "worker.js",
   "compatibility_date": "2026-10-02",
+  "compatibility_flags": ["fetch_redirect_error"],
   "keep_vars": true,
   "d1_databases": [
     {
@@ -12,5 +13,11 @@
   ],
   "vars": {
     "CONTACT_OPTIN_MODE": "direct"
+  },
+  "triggers": {
+    "crons": [
+      "17 * * * *",
+      "47 * * * *"
+    ]
   }
 }

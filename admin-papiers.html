@@ -239,7 +239,7 @@
       .paper-preview-loading {
         font-size: 13px;
       }</style
-    ><link rel="stylesheet" href="admin-common.css" id="baleti-admin-ui"><script src="admin-common.js?v=phase4-1"></script><link rel="stylesheet" href="admin-subpage-badges.css" id="ba-badge-style"><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
+    ><link rel="stylesheet" href="admin-common.css?v=phase6-4" id="baleti-admin-ui"><script src="admin-common.js?v=phase6-4"></script><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
   ><body
     ><main class="wrap"
       ><section class="card"
@@ -313,34 +313,11 @@
           ? "gallery"
           : "add",
       );
-      const esc = (s) =>
-        String(s ?? "").replace(
-          /[&<>"']/g,
-          (c) =>
-            ({
-              "&": "&amp;",
-              "<": "&lt;",
-              ">": "&gt;",
-              '"': "&quot;",
-              "'": "&#39;",
-            })[c],
-        );
+      const esc = window.baletiEscape;
       async function req(path, opt = {}) {
         return window.baletiApi(API + path, opt, {"redirect401":true,"checkOk":"false","detail":true});
       }
-      function chronoAdmin(items, key) {
-        return [...items].sort((a, b) => {
-          const when = (o) =>
-            String(
-              o[key] || o.date_media || o.ajouteLe || o.published_at || "",
-            ).trim();
-          const norm = (o) => {
-            const raw = when(o).replace(" ", "T");
-            return /^\\d{4}-\\d{2}-\\d{2}$/.test(raw) ? raw + "T00:00:00" : raw;
-          };
-          return norm(b).localeCompare(norm(a));
-        });
-      }
+      const chronoAdmin = window.baletiChronoAdmin;
       let pdfJsLoader;
       function loadPdfJs() {
         if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
@@ -362,7 +339,7 @@
           });
         return pdfJsLoader;
       }
-      function setupPaperPreview(card, url, filename, mimeType) {
+      function setupPaperPreview(card, url, filename, mimeType, withCredentials = false) {
         if (!card || !url) return;
         const holder = document.createElement("div");
         holder.className = "paper-preview";
@@ -404,7 +381,7 @@
           try {
             const lib = await loadPdfJs();
             if (run !== generation || holder.hidden) return;
-            const doc = await lib.getDocument({ url, withCredentials: false })
+            const doc = await lib.getDocument({ url, withCredentials })
               .promise;
             if (run !== generation || holder.hidden) {
               doc.destroy();
@@ -478,7 +455,7 @@
                 const response = await fetch(url, {
                   method: "GET",
                   mode: "cors",
-                  credentials: "omit",
+                  credentials: withCredentials ? "include" : "omit",
                   cache: "no-store",
                 });
                 diagnostic.textContent =
@@ -614,47 +591,7 @@
         container.className = "published-media-list";
         container.style.cssText = "margin-top:16px";
         panel.append(container);
-        const esc = (s) =>
-          String(s ?? "").replace(
-            /[&<>"']/g,
-            (c) =>
-              ({
-                "&": "&amp;",
-                "<": "&lt;",
-                ">": "&gt;",
-                '"': "&quot;",
-                "'": "&#39;",
-              })[c],
-          );
-        async function downloadPublished(item, button) {
-          const old = button.textContent;
-          button.disabled = true;
-          button.textContent = "Téléchargement…";
-          try {
-            const url =
-              api + "/api/published/file?id=" + encodeURIComponent(item.id);
-            const response = await fetch(url, { credentials: "include" });
-            if (!response.ok)
-              throw Error("Fichier indisponible (" + response.status + ")");
-            const blob = await response.blob();
-            const objectUrl = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = objectUrl;
-            a.download = (item.original_name || "piece-jointe").replace(
-              /[\\/]/g,
-              "_",
-            );
-            document.body.append(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
-          } catch (err) {
-            alert("Téléchargement impossible : " + err.message);
-          } finally {
-            button.disabled = false;
-            button.textContent = old;
-          }
-        }
+        const esc = window.baletiEscape;
         async function call(path, options = {}) {
           return window.baletiApi(api + path, options, {"nativeJson":true,"checkOk":"false","fallback":"Erreur serveur"});
         }
@@ -720,7 +657,7 @@
               body.className = "paper-body";
               card.append(body);
               const url =
-                api + "/api/published/file?id=" + encodeURIComponent(item.id);
+                api + "/api/published/admin/file?id=" + encodeURIComponent(item.id);
 
               const link = document.createElement("a");
               link.href = url;
@@ -752,7 +689,7 @@
               download.textContent = "Télécharger";
               download.onclick = (e) => {
                 e.preventDefault();
-                downloadPublished(item, download);
+                window.baletiDownloadPublished(api, item, download);
               };
               actions.append(download);
               const save = document.createElement("button");
@@ -772,6 +709,7 @@
                 url,
                 item.original_name || item.title,
                 item.media_type,
+                true,
               );
               publishedCards.push({ node: card, item });
               form.onsubmit = async (e) => {

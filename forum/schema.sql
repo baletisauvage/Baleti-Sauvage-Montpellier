@@ -1,4 +1,4 @@
--- Le Coin des Sauvages : migration à appliquer sur la base D1 de production.
+-- Le Coin des Sauvages : schéma idempotent, à vérifier sur D1 de test avant production.
 CREATE TABLE IF NOT EXISTS forum_posts (
  id TEXT PRIMARY KEY,
  parent_id TEXT,
@@ -14,3 +14,5 @@ CREATE TABLE IF NOT EXISTS forum_limits (
  fingerprint TEXT PRIMARY KEY,
  last_post_at INTEGER NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS forum_limits_last_post_at ON forum_limits(last_post_at);

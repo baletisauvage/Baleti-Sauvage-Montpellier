@@ -54,3 +54,62 @@ window.baletiApi = async function (url, options = {}, policy = {}) {
     throw Error(j.error || (policy.detail && j.detail) || policy.fallback || "HTTP " + r.status);
   return j;
 };
+
+// Helpers partagés par les pages d’administration.
+window.baletiEscape = function (s) {
+  return String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[c],
+  );
+};
+
+window.baletiChronoAdmin = function (items, key) {
+  return [...items].sort((a, b) => {
+    const when = (o) =>
+      String(
+        o[key] || o.date_media || o.ajouteLe || o.published_at || "",
+      ).trim();
+    const norm = (o) => {
+      const raw = when(o).replace(" ", "T");
+      return /^\\d{4}-\\d{2}-\\d{2}$/.test(raw) ? raw + "T00:00:00" : raw;
+    };
+    return norm(b).localeCompare(norm(a));
+  });
+};
+
+window.baletiDownloadPublished = async function (api, item, button) {
+  const old = button.textContent;
+  button.disabled = true;
+  button.textContent = "Téléchargement…";
+  try {
+    const url =
+      api + "/api/published/admin/file?id=" + encodeURIComponent(item.id);
+    const response = await fetch(url, { credentials: "include", cache: "no-store" });
+    if (!response.ok)
+      throw Error("Fichier indisponible (" + response.status + ")");
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objectUrl;
+    a.download = (item.original_name || "piece-jointe").replace(
+      /[\\/]/g,
+      "_",
+    );
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+  } catch (err) {
+    alert("Téléchargement impossible : " + err.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = old;
+  }
+};

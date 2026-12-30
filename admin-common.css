@@ -1,3 +1,64 @@
+/* Correspondance : règles communes à Contacts et Messages. */
+      .reply-panel {
+        margin: 18px 0;
+        padding: 16px;
+        background: #fffdf7;
+        border: 1px solid #d6cec0;
+        border-radius: 12px;
+      }
+      .reply-panel h4 {
+        margin: 0 0 12px;
+        font:
+          500 20px Georgia,
+          serif;
+      }
+      .reply-panel .actions {
+        margin: 10px 0;
+      }
+      .reply-panel button {
+        border-radius: 8px;
+        min-height: 44px;
+      }
+      .reply-panel textarea {
+        width: 100%;
+        min-height: 130px;
+        padding: 12px;
+        border: 1px solid #b8afa0;
+        border-radius: 8px;
+        font: 16px Arial;
+        background: white;
+        color: #17130d;
+        resize: vertical;
+      }
+      .reply-panel small {
+        display: block;
+        color: #61594d;
+        line-height: 1.5;
+        margin: 8px 0;
+      }
+      .reply-panel .gmail {
+        color: #a52c24;
+      }
+      .reply-panel .sms {
+        color: #245e9b;
+      }
+      .reply-panel .whatsapp {
+        color: #21683d;
+      }
+      .reply-panel .active-contact {
+        color: #21683d;
+        font-weight: bold;
+      }
+      .reply-panel .treated {
+        color: #21683d;
+      }
+      .reply-panel button:disabled {
+        opacity: 0.5;
+      }
+      .reply-panel button:focus-visible {
+        outline: 2px solid #8b6329;
+        outline-offset: 2px;
+      }
 
       .admin-menu-grid button {
         display: flex;
@@ -125,4 +186,55 @@
         body:has(input:focus, textarea:focus, select:focus) .ba-bottom {
           display: none !important;
         }
+      }
+
+/* Badges de navigation. */
+      .admin-menu-grid button {
+        position: relative;
+        padding-right: 34px;
+      }
+      .admin-menu-grid .forum-unread {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        margin: 0;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 4px;
+        font-size: 10px;
+        border: 1px solid #f4f0e7;
+      }
+      .ba-bottom a,
+      .ba-bottom button,
+      .ba-more a {
+        position: relative;
+      }
+      .ba-nav-badge {
+        position: absolute;
+        top: 1px;
+        left: calc(50% + 5px);
+        min-width: 17px;
+        height: 17px;
+        padding: 0 3px;
+        box-sizing: border-box;
+        border: 1px solid #f4f0e7;
+        border-radius: 20px;
+        background: #b91c1c;
+        color: white;
+        font:
+          700 10px/15px Arial,
+          sans-serif;
+        text-align: center;
+        pointer-events: none;
+      }
+      .ba-nav-badge[hidden] {
+        display: none !important;
+      }
+      .ba-more a .ba-nav-badge {
+        left: auto;
+        right: 0;
+        top: 12px;
+      }
+      .ba-more a {
+        padding-right: 34px;
       }

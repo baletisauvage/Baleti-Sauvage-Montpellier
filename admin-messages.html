@@ -343,67 +343,8 @@
       .msg {
         min-width: 0;
       }
-      .reply-panel {
-        margin: 18px 0;
-        padding: 16px;
-        background: #fffdf7;
-        border: 1px solid #d6cec0;
-        border-radius: 12px;
-      }
-      .reply-panel h4 {
-        margin: 0 0 12px;
-        font:
-          500 20px Georgia,
-          serif;
-      }
-      .reply-panel .actions {
-        margin: 10px 0;
-      }
-      .reply-panel button {
-        border-radius: 8px;
-        min-height: 44px;
-      }
-      .reply-panel textarea {
-        width: 100%;
-        min-height: 130px;
-        padding: 12px;
-        border: 1px solid #b8afa0;
-        border-radius: 8px;
-        font: 16px Arial;
-        background: white;
-        color: #17130d;
-        resize: vertical;
-      }
-      .reply-panel small {
-        display: block;
-        color: #61594d;
-        line-height: 1.5;
-        margin: 8px 0;
-      }
-      .reply-panel .gmail {
-        color: #a52c24;
-      }
-      .reply-panel .sms {
-        color: #245e9b;
-      }
-      .reply-panel .whatsapp {
-        color: #21683d;
-      }
-      .reply-panel .active-contact {
-        color: #21683d;
-        font-weight: bold;
-      }
-      .reply-panel .treated {
-        color: #21683d;
-      }
-      .reply-panel button:disabled {
-        opacity: 0.5;
-      }
-      .reply-panel button:focus-visible {
-        outline: 2px solid #8b6329;
-        outline-offset: 2px;
-      }</style
-    ><link rel="stylesheet" href="admin-common.css" id="baleti-admin-ui"><script src="admin-common.js?v=phase4-1"></script><link rel="stylesheet" href="admin-subpage-badges.css" id="ba-badge-style"><style>
+</style
+    ><link rel="stylesheet" href="admin-common.css?v=phase6-4" id="baleti-admin-ui"><script src="admin-common.js?v=phase6-4"></script><script src="admin-gmail.js?v=phase6-4"></script><style>
       .inbox-tools label {
         display: block;
         font-size: 13px;
@@ -764,18 +705,7 @@
       })();</script
     ><script>
       const API = "https://baleti-sauvage.baletisauvage.workers.dev",
-        esc = (s) =>
-          String(s ?? "").replace(
-            /[&<>"']/g,
-            (c) =>
-              ({
-                "&": "&amp;",
-                "<": "&lt;",
-                ">": "&gt;",
-                '"': "&quot;",
-                "'": "&#39;",
-              })[c],
-          );
+        esc = window.baletiEscape;
       let messages = [],
         contacts = [],
         bulkBusy = false;
@@ -1017,91 +947,8 @@
           publicationBusy = false;
         }
       };
-      function replyCoords(v) {
-        const raw = String(v || "").trim(),
-          email =
-            /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw) && raw.length <= 254
-              ? raw.toLowerCase()
-              : "",
-          p = raw.replace(/[\s.()-]/g, "").replace(/^00/, "+"),
-          phone = /^0[1-9]\d{8}$/.test(p)
-            ? "+33" + p.slice(1)
-            : /^\+33[1-9]\d{8}$|^\+(?!33)[1-9]\d{7,14}$/.test(p)
-              ? p
-              : "";
-        return {
-          email,
-          phone,
-          local: phone.startsWith("+33") ? "0" + phone.slice(3) : "",
-        };
-      }
-      function replyBox(name, email, phone, extra = "") {
-        if (!email && !phone && !extra) return "";
-        return (
-          '<section class="reply-panel"><h4>Correspondance</h4>' +
-          extra +
-          (email || phone
-            ? '<label>Votre réponse<textarea aria-label="Votre réponse">' +
-              esc(
-                "Bonjour" +
-                  (name ? " " + name : "") +
-                  ",\n\n\nBalèti Sauvage Montpellier",
-              ) +
-              '</textarea></label><div class="actions">' +
-              (email
-                ? '<button type="button" class="gmail" data-channel="gmail" data-to="' +
-                  esc(email) +
-                  '">✉ Gmail</button>'
-                : "") +
-              (phone
-                ? '<button type="button" class="sms" data-channel="sms" data-to="' +
-                  esc(phone) +
-                  '">SMS</button><button type="button" class="whatsapp" data-channel="whatsapp" data-to="' +
-                  esc(phone) +
-                  '">WhatsApp</button>'
-                : "") +
-              "</div><small>Gmail : vérifier le compte baletisauvage@gmail.com. Ajouter les pièces jointes dans Gmail ou WhatsApp ; MMS/RCS selon le téléphone.</small>"
-            : "") +
-          "</section>"
-        );
-      }
-      function wireReplies() {
-        document.querySelectorAll("[data-channel]").forEach(
-          (b) =>
-            (b.onclick = () => {
-              const t = b
-                  .closest(".reply-panel")
-                  .querySelector("textarea").value,
-                to = b.dataset.to,
-                c = b.dataset.channel,
-                e = encodeURIComponent;
-              if (c === "gmail")
-                window.open(
-                  "https://mail.google.com/mail/u/baletisauvage@gmail.com/?view=cm&fs=1&to=" +
-                    e(to) +
-                    "&su=" +
-                    e("Balèti Sauvage Montpellier") +
-                    "&body=" +
-                    e(t),
-                  "_blank",
-                  "noopener,noreferrer",
-                );
-              else if (c === "whatsapp")
-                window.open(
-                  "https://wa.me/" + to.replace(/\D/g, "") + "?text=" + e(t),
-                  "_blank",
-                  "noopener,noreferrer",
-                );
-              else
-                location.href =
-                  "sms:" +
-                  to +
-                  (/iPad|iPhone|iPod/.test(navigator.userAgent) ? "&" : "?") +
-                  "body=" +
-                  e(t);
-            }),
-        );
-      }
+      const replyCoords = window.baletiReplyCoords;
+      const replyBox = window.baletiReplyBox;
       let contactEmailIndex = new Map(),
         contactPhoneIndex = new Map();
       function indexContacts() {
@@ -1158,7 +1005,7 @@
         return replyBox(m.prenom, c.email, c.phone, extra);
       }
       function wireMessageReplies() {
-        wireReplies();
+        window.baletiWireReplies(API);
         document.querySelectorAll("[data-activate]").forEach(
           (b) =>
             (b.onclick = async () => {

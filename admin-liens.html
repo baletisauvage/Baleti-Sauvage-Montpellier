@@ -118,7 +118,7 @@
           font-size: 34px;
         }
       }</style
-    ><link rel="stylesheet" href="admin-common.css" id="baleti-admin-ui"><script src="admin-common.js?v=phase4-1"></script><link rel="stylesheet" href="admin-subpage-badges.css" id="ba-badge-style"><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
+    ><link rel="stylesheet" href="admin-common.css?v=phase6-4" id="baleti-admin-ui"><script src="admin-common.js?v=phase6-4"></script><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
   ><body
     ><main class="wrap"
       ><a class="ba-page-back" href="admin.html">← ADMINISTRATION</a
@@ -176,17 +176,7 @@
         S.textContent = "✓ " + msg;
       }
       function esc(s) {
-        return String(s ?? "").replace(
-          /[&<>"']/g,
-          (c) =>
-            ({
-              "&": "&amp;",
-              "<": "&lt;",
-              ">": "&gt;",
-              '"': "&quot;",
-              "'": "&#39;",
-            })[c],
-        );
+        return window.baletiEscape(s);
       }
       function valid(title, url) {
         return !!title && /^https?:\/\//i.test(url);

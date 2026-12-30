@@ -105,7 +105,7 @@ async function uploadPhoto(req, env) {
     throw Error("Photo JPEG invalide.");
   const d = await photoData(env); // refuse a corrupt manifest before any public upload
   const datePhoto = String(f.get("datePhoto") || "").slice(0, 10),
-    name = `baleti-${/* @__PURE__ */ new Date().toISOString().replace(/\D/g, "").slice(0, 14)}-${crypto.randomUUID().slice(0, 8)}.jpg`;
+    name = `baleti-${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}-${crypto.randomUUID().slice(0, 8)}.jpg`;
 
   let ps = d.photos,
     main = String(f.get("principale") || "") === "1";
@@ -121,7 +121,7 @@ async function uploadPhoto(req, env) {
     texteLien: String(f.get("texteLien") || "").trim(),
     visible: String(f.get("visible") || "") === "1" || main,
     principale: main,
-    ajouteLe: /* @__PURE__ */ new Date().toISOString(),
+    ajouteLe: new Date().toISOString(),
   });
 
   await uploadAndIndex(
@@ -162,7 +162,7 @@ async function uploadPaper(req, env) {
     throw Error("Signature PDF invalide.");
   const d = await paperData(env); // refuse a corrupt manifest before any public upload
 
-  const name = `papier-${/* @__PURE__ */ new Date().toISOString().replace(/\D/g, "").slice(0, 14)}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+  const name = `papier-${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
 
   const ps = d.papers;
 
@@ -172,7 +172,7 @@ async function uploadPaper(req, env) {
     titre: String(f.get("titre") || original).trim(),
     visible: String(f.get("visible") || "") === "1",
     taille: file.size,
-    ajouteLe: /* @__PURE__ */ new Date().toISOString(),
+    ajouteLe: new Date().toISOString(),
   });
 
   await uploadAndIndex(
@@ -191,7 +191,5 @@ async function uploadPaper(req, env) {
 
   return ps.map(paperPublic);
 }
-
-
 
 export { boundedGalleryVideo, boundedAdminForm, uploadPhoto, uploadPaper };

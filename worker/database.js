@@ -60,6 +60,9 @@ async function init(DB) {
   ]);
 
   await ensureColumns(DB, "contacts", {
+    // Registration and message-to-contact creation both write this field.
+    // Unknown historic consent must remain unconfirmed, never inferred.
+    consent: "INTEGER NOT NULL DEFAULT 0",
     approval_status: "TEXT NOT NULL DEFAULT 'approved'",
   });
   await DB.prepare(
@@ -184,7 +187,5 @@ async function messages(DB) {
     ).results || []
   );
 }
-
-
 
 export { DEFAULTS, ensureColumns, init, ensureInitialized, settings, save, overrides, locations, messages };

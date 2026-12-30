@@ -261,7 +261,7 @@
         background: #17130d;
         color: #f4f0e7;
       }</style
-    ><link rel="stylesheet" href="admin-common.css" id="baleti-admin-ui"><script src="admin-common.js?v=phase4-1"></script><link rel="stylesheet" href="admin-subpage-badges.css" id="ba-badge-style"><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
+    ><link rel="stylesheet" href="admin-common.css?v=phase6-4" id="baleti-admin-ui"><script src="admin-common.js?v=phase6-4"></script><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
   ><body
     ><main class="wrap"
       ><section class="card"
@@ -324,18 +324,7 @@
         editor = document.getElementById("editor");
       let photos = [],
         selected = -1;
-      const esc = (s) =>
-        String(s ?? "").replace(
-          /[&<>"']/g,
-          (c) =>
-            ({
-              "&": "&amp;",
-              "<": "&lt;",
-              ">": "&gt;",
-              '"': "&quot;",
-              "'": "&#39;",
-            })[c],
-        );
+      const esc = window.baletiEscape;
       function view(name) {
         document
           .querySelectorAll(".photo-panel")
@@ -360,19 +349,7 @@
         url.searchParams.set("v", String(Date.now()));
         return url.href;
       }
-      function chronoAdmin(items, key) {
-        return [...items].sort((a, b) => {
-          const when = (o) =>
-            String(
-              o[key] || o.date_media || o.ajouteLe || o.published_at || "",
-            ).trim();
-          const norm = (o) => {
-            const raw = when(o).replace(" ", "T");
-            return /^\\d{4}-\\d{2}-\\d{2}$/.test(raw) ? raw + "T00:00:00" : raw;
-          };
-          return norm(b).localeCompare(norm(a));
-        });
-      }
+      const chronoAdmin = window.baletiChronoAdmin;
       let publishedPhotos = [],
         selectedYear = new Intl.DateTimeFormat("fr-FR", {
           timeZone: "Europe/Paris",
@@ -569,47 +546,7 @@
         container.style.cssText = "margin-top:14px";
         const panel = document.getElementById("panel-gallery");
         panel.append(container);
-        const esc = (s) =>
-          String(s ?? "").replace(
-            /[&<>"']/g,
-            (c) =>
-              ({
-                "&": "&amp;",
-                "<": "&lt;",
-                ">": "&gt;",
-                '"': "&quot;",
-                "'": "&#39;",
-              })[c],
-          );
-        async function downloadPublished(item, button) {
-          const old = button.textContent;
-          button.disabled = true;
-          button.textContent = "Téléchargement…";
-          try {
-            const url =
-              api + "/api/published/file?id=" + encodeURIComponent(item.id);
-            const response = await fetch(url, { credentials: "include" });
-            if (!response.ok)
-              throw Error("Fichier indisponible (" + response.status + ")");
-            const blob = await response.blob();
-            const objectUrl = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = objectUrl;
-            a.download = (item.original_name || "piece-jointe").replace(
-              /[\\/]/g,
-              "_",
-            );
-            document.body.append(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
-          } catch (err) {
-            alert("Téléchargement impossible : " + err.message);
-          } finally {
-            button.disabled = false;
-            button.textContent = old;
-          }
-        }
+        const esc = window.baletiEscape;
         async function call(path, options = {}) {
           return window.baletiApi(api + path, options, {"nativeJson":true,"checkOk":"false","fallback":"Erreur serveur"});
         }
@@ -633,7 +570,7 @@
           if (filtered.length && !originals.length) main.replaceChildren();
           for (const item of filtered) {
             const url =
-              api + "/api/published/file?id=" + encodeURIComponent(item.id);
+              api + "/api/published/admin/file?id=" + encodeURIComponent(item.id);
             const card = document.createElement("article");
             card.className = "photo";
             card.tabIndex = 0;
@@ -643,7 +580,7 @@
               "Modifier " + (item.title || item.original_name || "cette photo"),
             );
             card.innerHTML =
-              '<div class="photo-thumb"><img src="' +
+              '<div class="photo-thumb"><img crossorigin="use-credentials" src="' +
               esc(url) +
               '" alt="' +
               esc(item.title || "Photo") +
@@ -696,7 +633,7 @@
         function openEditor(item, url) {
           editor.classList.add("active");
           editor.innerHTML =
-            '<div class="editor-preview"><img src="' +
+            '<div class="editor-preview"><img crossorigin="use-credentials" src="' +
             esc(url) +
             '" alt="' +
             esc(item.title || "Photo") +
@@ -710,7 +647,7 @@
           const download = editor.querySelector(".published-download");
           download.onclick = (e) => {
             e.preventDefault();
-            downloadPublished(item, download);
+            window.baletiDownloadPublished(api, item, download);
           };
           editor.querySelector(".close-editor").onclick = () => {
             editor.classList.remove("active");

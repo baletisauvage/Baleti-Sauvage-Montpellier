@@ -1703,7 +1703,7 @@
         padding: 12px !important;
       }
 
-      /* Sphère : projection 3D issue du fichier index-sphere-bouton.html fourni */
+      /* Sphère : projection 3D intégrée à cette page */
       #baletiSphereCanvas {
         position: absolute;
         inset: 0;
@@ -2669,13 +2669,15 @@
       #menuScreen:not(.menu-images-ready) .menu-grid .tile {
         background-image: none !important;
       }
-      #photoYears {
+      #photoYears,
+      #videoYears {
         display: flex;
         flex-wrap: wrap;
         gap: 8px;
         margin: 0 0 16px;
       }
-      #photoYears button {
+      #photoYears button,
+      #videoYears button {
         border: 1px solid currentColor;
         background: rgba(0, 0, 0, 0.25);
         color: inherit;
@@ -2683,12 +2685,14 @@
         cursor: pointer;
         font: inherit;
       }
-      #photoYears button[aria-pressed="true"] {
+      #photoYears button[aria-pressed="true"],
+      #videoYears button[aria-pressed="true"] {
         background: #f0e9d4;
         color: #24221e;
         font-weight: bold;
       }
-      #photoYears button:focus-visible {
+      #photoYears button:focus-visible,
+      #videoYears button:focus-visible {
         outline: 2px solid #fff;
         outline-offset: 3px;
       }
@@ -2878,7 +2882,7 @@
     ><div class="modal" id="videos"
       ><section class="panel"
         ><button class="close" type="button" aria-label="Fermer">×</button
-        ><h2>VIDÉO</h2><div id="videoPlayer"></div
+        ><h2>VIDÉO</h2><div id="videoYears" role="group" aria-label="Année des vidéos"></div><div id="videoPlayer"></div
         ><div id="videoGallery" class="gallery"></div></section></div
     ><div class="modal" id="presentation"
       ><section class="panel"
@@ -3380,7 +3384,10 @@
           resetPhotoYear();
           renderPhotoGallery();
         }
-        if (id === "videos") renderVideoGallery();
+        if (id === "videos") {
+          resetVideoYear();
+          renderVideoGallery();
+        }
         if (id === "map") initMap();
         if (id === "baleti" || id === "map") refreshAnnouncement();
       }
@@ -4013,15 +4020,17 @@
       let photoYear = null,
         photoYearDefault = null,
         visiblePhotos = [],
-        lightboxPhotos = [];
-      function currentPhotoYear() {
+        lightboxPhotos = [],
+        videoYear = null,
+        videoYearDefault = null;
+      function currentMediaYear() {
         return new Intl.DateTimeFormat("fr-FR", {
           timeZone: "Europe/Paris",
           year: "numeric",
         }).format(new Date());
       }
-      function photoYearOf(p) {
-        const raw = String(p.datePhoto || p.date_media || "").trim(),
+      function mediaYearOf(p, key) {
+        const raw = String(p[key] || p.date_media || "").trim(),
           m = /^(\d{4})(?:-(\d{2})-(\d{2})(?:[T ].*)?)?$/.exec(raw);
         if (!m || +m[1] < 1000) return "undated";
         if (m[2]) {
@@ -4035,28 +4044,30 @@
         }
         return m[1];
       }
-      function photoYears(items, current) {
-        return [...new Set([current, ...items.map(photoYearOf)])]
+      const photoYearOf = (p) => mediaYearOf(p, "datePhoto"),
+        videoYearOf = (v) => mediaYearOf(v, "dateVideo");
+      function mediaYears(items, current, yearOf) {
+        return [...new Set([current, ...items.map(yearOf)])]
           .filter((y) => y !== "undated")
           .sort((a, b) => b.localeCompare(a))
           .concat(
-            items.some((p) => photoYearOf(p) === "undated") ? ["undated"] : [],
+            items.some((p) => yearOf(p) === "undated") ? ["undated"] : [],
           );
       }
       function resetPhotoYear() {
-        photoYearDefault = photoYear = currentPhotoYear();
+        photoYearDefault = photoYear = currentMediaYear();
       }
       function renderPhotoGallery() {
         const gallery = $("#photoGallery"),
           filters = $("#photoYears");
         if (!gallery || !filters) return;
-        const current = currentPhotoYear();
+        const current = currentMediaYear();
         if (photoYearDefault !== current) {
           if (photoYear === photoYearDefault || photoYear === null)
             photoYear = current;
           photoYearDefault = current;
         }
-        const years = photoYears(PHOTOS, current);
+        const years = mediaYears(PHOTOS, current, photoYearOf);
         if (!years.includes(photoYear)) photoYear = current;
         visiblePhotos = PHOTOS.filter((p) => photoYearOf(p) === photoYear);
         filters.innerHTML = years
@@ -4104,47 +4115,85 @@
             }),
         );
       }
+      function resetVideoYear() {
+        videoYearDefault = videoYear = currentMediaYear();
+        $("#videoPlayer").innerHTML = "";
+      }
       function renderVideoGallery() {
-        const gallery = $("#videoGallery");
-        if (!gallery) return;
-        gallery.innerHTML = VIDEOS.length
-          ? VIDEOS.map((v, i) =>
+        const gallery = $("#videoGallery"),
+          filters = $("#videoYears");
+        if (!gallery || !filters) return;
+        const current = currentMediaYear();
+        if (videoYearDefault !== current) {
+          if (videoYear === videoYearDefault || videoYear === null) {
+            videoYear = current;
+            $("#videoPlayer").innerHTML = "";
+          }
+          videoYearDefault = current;
+        }
+        const years = mediaYears(VIDEOS, current, videoYearOf);
+        if (!years.includes(videoYear)) {
+          videoYear = current;
+          $("#videoPlayer").innerHTML = "";
+        }
+        const visibleVideos = VIDEOS.filter((v) => videoYearOf(v) === videoYear);
+        filters.innerHTML = years
+          .map(
+            (y) =>
+              '<button type="button" data-year="' +
+              y +
+              '" aria-pressed="' +
+              (y === videoYear) +
+              '">' +
+              (y === "undated" ? "Non datées" : y) +
+              "</button>",
+          )
+          .join("");
+        filters.querySelectorAll("[data-year]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              if (videoYear === b.dataset.year) return;
+              videoYear = b.dataset.year;
+              $("#videoPlayer").innerHTML = "";
+              renderVideoGallery();
+              filters.querySelector('[data-year="' + videoYear + '"]')?.focus();
+            }),
+        );
+        gallery.innerHTML = visibleVideos.length
+          ? visibleVideos.map((v, i) =>
               v.fichier
-                ? '<button class="card" data-video-direct="' +
+                ? '<button type="button" class="card" data-video-direct="' +
                   i +
                   '"><video src="' +
                   esc(v.url) +
                   '#t=0.1" preload="metadata" muted playsinline></video><p>' +
                   esc(v.titre || "") +
                   "</p></button>"
-                : '<button class="card" data-video="' +
-                  esc(v.youtubeId) +
+                : '<button type="button" class="card" data-video="' +
+                  i +
                   '"><img src="https://i.ytimg.com/vi/' +
                   esc(v.youtubeId) +
-                  '/hqdefault.jpg" loading="eager" decoding="async" alt="Aperçu vidéo"><p>' +
+                  '/hqdefault.jpg" loading="lazy" decoding="async" alt="Aperçu vidéo"><p>' +
                   esc(v.titre || "") +
                   "</p></button>",
             ).join("")
-          : "—";
-        gallery
-          .querySelectorAll("[data-video]")
-          .forEach(
-            (b) =>
-              (b.onclick = () =>
-                ($("#videoPlayer").innerHTML =
-                  '<iframe class="player" src="https://www.youtube-nocookie.com/embed/' +
-                  b.dataset.video +
-                  '?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe><p class="video-title">' +
-                  esc(
-                    VIDEOS.find((v) => v.youtubeId === b.dataset.video)
-                      ?.titre || "",
-                  ) +
-                  "</p>")),
-          );
+          : "<p>Aucune vidéo pour cette année.</p>";
+        gallery.querySelectorAll("[data-video]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              const v = visibleVideos[+b.dataset.video];
+              $("#videoPlayer").innerHTML =
+                '<iframe class="player" src="https://www.youtube-nocookie.com/embed/' +
+                esc(v.youtubeId) +
+                '?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe><p class="video-title">' +
+                esc(v.titre || "") +
+                "</p>";
+            }),
+        );
         gallery.querySelectorAll("[data-video-direct]").forEach(
           (b) =>
             (b.onclick = () => {
-              let v = VIDEOS[+b.dataset.videoDirect];
+              const v = visibleVideos[+b.dataset.videoDirect];
               $("#videoPlayer").innerHTML =
                 '<video class="player" src="' +
                 esc(v.url) +

@@ -24,11 +24,6 @@ async function hash(s) {
 }
 
 
-async function signature(p) {
-  return hash("Baleti Sauvage administration|" + p);
-}
-
-
 async function auth(req, env) {
   const m = (req.headers.get("Cookie") || "").match(
     /(?:^|;\s*)baleti_admin=([^;]+)/,
@@ -53,50 +48,21 @@ async function rateKey(req, env) {
 }
 
 
-async function blocked(env, k) {
-  const n = Math.floor(Date.now() / 1e3),
-    r = await env.DB.prepare(
-      "SELECT failures,first_failure FROM admin_login_rate WHERE key=?",
-    )
-      .bind(k)
-      .first();
-
-  if (!r) return false;
-
-  if (n - Number(r.first_failure) >= WINDOW) {
-    await env.DB.prepare("DELETE FROM admin_login_rate WHERE key=?")
-      .bind(k)
-      .run();
-
-    return false;
-  }
-
-  return Number(r.failures) >= MAX_FAIL;
+// Reserve a login attempt atomically. The database, not a read followed
+// by an update, decides if the window still has capacity.
+async function reserveLoginAttempt(env, key) {
+  const now = Math.floor(Date.now() / 1000);
+  const old = now - WINDOW;
+  const result = await env.DB.prepare(
+    `INSERT INTO admin_login_rate(key,failures,first_failure,last_failure)
+     VALUES(?,1,?,?)
+     ON CONFLICT(key) DO UPDATE SET
+       failures=CASE WHEN first_failure<=? THEN 1 ELSE failures+1 END,
+       first_failure=CASE WHEN first_failure<=? THEN excluded.first_failure ELSE first_failure END,
+       last_failure=excluded.last_failure
+     WHERE first_failure<=? OR failures<?`
+  ).bind(key, now, now, old, old, old, MAX_FAIL).run();
+  return result.meta?.changes === 1;
 }
 
-
-async function fail(env, k) {
-  const n = Math.floor(Date.now() / 1e3),
-    r = await env.DB.prepare(
-      "SELECT failures,first_failure FROM admin_login_rate WHERE key=?",
-    )
-      .bind(k)
-      .first();
-
-  if (!r || n - Number(r.first_failure) >= WINDOW)
-    await env.DB.prepare(
-      "INSERT OR REPLACE INTO admin_login_rate(key,failures,first_failure,last_failure) VALUES(?,1,?,?)",
-    )
-      .bind(k, n, n)
-      .run();
-  else
-    await env.DB.prepare(
-      "UPDATE admin_login_rate SET failures=failures+1,last_failure=? WHERE key=?",
-    )
-      .bind(n, k)
-      .run();
-}
-
-
-
-export { safe, hash, signature, auth, rateKey, blocked, fail, WINDOW, MAX_FAIL };
+export { safe, hash, auth, rateKey, reserveLoginAttempt, WINDOW, MAX_FAIL };

@@ -1,55 +1,61 @@
-import { forumRoute } from "./worker/forum.js";
+import { gmailStatus, gmailSend, gmailPrepare } from "./worker/gmail.js";
+import { uploadLinkedFile, downloadLinkedFile, cleanupLinkedFiles, fileError } from "./worker/gmail-files.js";
+import { forumRoute, purgeForum, FORUM_PURGE_CRON } from "./worker/forum.js";
 import { contacts, contactPayload, attachmentAllowed, publicRateLimited, validFileSignature } from "./worker/contacts.js";
 import { boundedGalleryVideo, boundedAdminForm, uploadPhoto, uploadPaper } from "./worker/uploads.js";
-import { cleanPhoto, photoPublic, photoData, savePhotos, youtubeId, cleanVideo, videoData, saveVideos, chronologicalMedia, cleanPaper, paperPublic, paperData, savePapers, uploadAndIndex, cleanupGithubQueue } from "./worker/media.js";
-import { b64, from64, gh, arrayData, saveArray } from "./worker/github.js";
-import { API_ORIGIN, GH_OWNER, GH_REPO, GH_BRANCH, PHOTO_MANIFEST, VIDEO_MANIFEST, PAPER_MANIFEST } from "./worker/config.js";
-import { v71B2Auth, v71GalleryPut, v71GalleryDelete, v71MediaCopy, v71B2Put, v71B2Get, v71B2Delete, attachmentPut, attachmentGet, attachmentDelete, storageBudget, storageB2, storageGithub, storageCached, storageReport, STORAGE_QUOTAS } from "./worker/storage.js";
-import { DEFAULTS, ensureColumns, init, ensureInitialized, settings, save, overrides, locations, messages } from "./worker/database.js";
-import { safe, hash, signature, auth, rateKey, blocked, fail, WINDOW, MAX_FAIL } from "./worker/auth.js";
+import { cleanPhoto, photoPublic, photoData, savePhotos, youtubeId, cleanVideo, videoData, saveVideos, chronologicalMedia, cleanPaper, paperPublic, paperData, savePapers, cleanupGithubQueue } from "./worker/media.js";
+import { arrayData, saveArray } from "./worker/github.js";
+import { API_ORIGIN, PHOTO_MANIFEST, VIDEO_MANIFEST, PAPER_MANIFEST } from "./worker/config.js";
+import { v71B2Auth, v71GalleryPut, v71GalleryDelete, v71MediaCopy, attachmentPut, attachmentGet, attachmentDelete, storageReport } from "./worker/storage.js";
+import { ensureInitialized, settings, save, overrides, locations, messages } from "./worker/database.js";
+import { safe, hash, auth, rateKey, reserveLoginAttempt } from "./worker/auth.js";
 import { SITE, headers, json, apiError } from "./worker/http.js";
 import { validHttpUrl, cleanLinks, validEmail, normalizePhone, coordsOK } from "./worker/validation.js";
-
-var __defProp = Object.defineProperty;
-
-var __name = (target, value) =>
-  __defProp(target, "name", { value, configurable: true });
-
-
 
 
 var COOKIE = "baleti_admin";
 
 var SESSION = 43200;
 
+// Dates de tournage facultatives : conserver les vidéos sans date, refuser les dates invalides.
+function validVideoDate(value) {
+  return value === undefined || value === "" ||
+    (typeof value === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+      Number(value.slice(0, 4)) >= 1000 &&
+      !Number.isNaN(Date.parse(value)) &&
+      new Date(value).toISOString().slice(0, 10) === value);
+}
 
+// Les publications peuvent être masquées à tout moment : aucune copie HTTP
+// ne doit être conservée. L'accès administratif utilise la session existante.
+const PUBLISHED_ADMIN_ORIGIN = "https://baleti-admin-secure.baletisauvage.workers.dev";
+function publishedHeaders(request, admin = false) {
+  const origin = request.headers.get("Origin");
+  return {
+    "Cache-Control": "private, no-store, max-age=0",
+    "CDN-Cache-Control": "no-store",
+    "Cloudflare-CDN-Cache-Control": "no-store",
+    ...(admin ? {
+      "Access-Control-Allow-Origin": origin === PUBLISHED_ADMIN_ORIGIN ? origin : SITE,
+      "Vary": "Origin, Cookie",
+    } : {}),
+  };
+}
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// Phase 1: contacts, multipart messages and private R2 attachments.
+// API : contacts, messages multipart et pièces jointes privées dans B2.
 var worker_default = {
   async scheduled(event, env) {
-    const now = Date.now();
-    await env.DB.prepare("DELETE FROM forum_posts WHERE expires_at <= ?")
-      .bind(now)
-      .run();
-    await env.DB.prepare("DELETE FROM forum_limits WHERE last_post_at < ?")
-      .bind(now - 86400000)
-      .run();
+    if (event.cron === "17 * * * *") {
+      await cleanupLinkedFiles(env);
+      return;
+    }
+    if (event.cron === FORUM_PURGE_CRON)
+      await purgeForum(env);
   },
   async fetch(request, env) {
+    if (new URL(request.url).pathname === "/api/gmail/download" && request.method === "GET")
+      return downloadLinkedFile(request, env);
     if (new URL(request.url).pathname.startsWith("/api/forum")) {
       try {
         const result = await forumRoute(request, env, auth);
@@ -61,7 +67,21 @@ var worker_default = {
     }
 
     if (request.method === "OPTIONS") {
-      if (request.headers.get("Origin") !== SITE)
+      const origin = request.headers.get("Origin");
+      const path = new URL(request.url).pathname;
+      if (
+        (path === "/api/published/admin/file" || path === "/api/published/admin") &&
+        (origin === SITE || origin === PUBLISHED_ADMIN_ORIGIN)
+      )
+        return new Response(null, {
+          status: 204,
+          headers: headers({
+            ...publishedHeaders(request, true),
+            "Access-Control-Allow-Methods": "GET, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type, Range",
+          }),
+        });
+      if (origin !== SITE)
         return new Response(null, { status: 403 });
       return new Response(null, { headers: headers() });
     }
@@ -401,7 +421,7 @@ var worker_default = {
             try {
               await attachmentDelete(env, fileId);
             } catch (cleanupError) {
-              console.error("R2 cleanup after D1 failure failed", cleanupError);
+              console.error("B2 cleanup after D1 failure failed", cleanupError);
             }
           }
           throw e;
@@ -744,7 +764,7 @@ var worker_default = {
         const photos = ph.photos.filter((x) => x.visible).map(photoPublic);
         const videos = vi.videos.filter((x) => x.visible);
         const papers = pa.papers.filter((x) => x.visible).map(paperPublic);
-        // V7.1 only: use B2 for existing gallery assets without changing GitHub manifests.
+        // Utiliser l’index B2 pour les fichiers existants, sans modifier les manifestes GitHub.
         const mediaUrl = (kind, file) =>
           API_ORIGIN +
           "/api/media/file?kind=" +
@@ -829,16 +849,16 @@ var worker_default = {
             papers: chronologicalMedia(papers, "datePapier"),
           },
           200,
-          { "Cache-Control": "no-store" },
+          publishedHeaders(request),
         );
       }
 
-      // STAGING: public media is served from an independent published/ copy.
+      // Les médias publiés proviennent d’une copie B2 indépendante sous published/.
       if (p === "/api/published" && request.method === "GET") {
         const rows =
           (
             await env.DB.prepare(
-              "SELECT id,original_name,media_type,title,kind,published_at FROM published_attachments ORDER BY published_at DESC",
+              "SELECT id,original_name,media_type,title,kind,published_at FROM published_attachments WHERE visible=1 ORDER BY published_at DESC",
             ).all()
           ).results || [];
         return json({
@@ -847,19 +867,34 @@ var worker_default = {
             ...x,
             url: `${API_ORIGIN}/api/published/file?id=${encodeURIComponent(x.id)}`,
           })),
-        });
+        }, 200, publishedHeaders(request));
       }
-      if (p === "/api/published/file" && request.method === "GET") {
-        const id = new URL(request.url).searchParams.get("id") || "";
+      if (
+        (p === "/api/published/file" || p === "/api/published/admin/file") &&
+        request.method === "GET"
+      ) {
+        const adminFile = p === "/api/published/admin/file";
+        const privacyHeaders = publishedHeaders(request, adminFile);
+        const respondError = (error, status) =>
+          json({ ok: false, error }, status, privacyHeaders);
+        // Aucun fichier (même visible) sur cette route privée sans session valide.
+        if (adminFile && !(await auth(request, env)))
+          return respondError("Non autorisé", 401);
+        const id = url.searchParams.get("id") || "";
         if (!/^[a-f0-9-]{36}$/.test(id))
-          return apiError(json, "Fichier invalide", 400);
+          return respondError("Fichier invalide", 400);
         const m = await env.DB.prepare(
-          "SELECT id,media_type,original_name FROM published_attachments WHERE id=?",
+          adminFile
+            ? "SELECT id,media_type,original_name FROM published_attachments WHERE id=?"
+            : "SELECT id,media_type,original_name FROM published_attachments WHERE id=? AND visible=1",
         )
           .bind(id)
           .first();
-        if (!m) return apiError(json, "Fichier introuvable", 404);
+        // Même réponse pour un média masqué et un identifiant inexistant.
+        // Ne pas contacter B2 avant d'avoir vérifié la visibilité ou la session.
+        if (!m) return respondError("Fichier introuvable", 404);
         const bytes = await attachmentGet(env, "published/" + id);
+        if (!bytes) return respondError("Fichier introuvable", 404);
         const safeType =
           /^(image\/(jpeg|png|webp)|video\/(mp4|webm|quicktime)|application\/pdf|text\/plain)$/.test(
             m.media_type,
@@ -869,18 +904,16 @@ var worker_default = {
         const name = String(m.original_name).replace(/[^a-zA-Z0-9._-]/g, "_");
         return new Response(bytes, {
           headers: headers({
+            ...privacyHeaders,
             "Content-Type": safeType,
             "Content-Disposition": `inline; filename="${name}"`,
             "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "public, max-age=300",
             "Content-Security-Policy": "default-src 'none'; sandbox",
           }),
         });
       }
       if (p === "/api/login" && request.method === "POST") {
         const k = await rateKey(request, env);
-        if (await blocked(env, k))
-          return apiError(json, "Trop de tentatives. Réessaie dans quelques minutes.", 429);
         const rawLogin = await request.text();
         if (rawLogin.length > 1024)
           return apiError(json, "Requête trop longue", 413);
@@ -899,12 +932,10 @@ var worker_default = {
         )
           return apiError(json, "Requête invalide", 400);
 
-        if (await blocked(env, k))
+        if (!(await reserveLoginAttempt(env, k)))
           return apiError(json, "Trop de tentatives. R\xE9essaie dans quelques minutes.", 429);
 
         if (!env.ADMIN_PASSWORD || !safe(b.password, env.ADMIN_PASSWORD)) {
-          await fail(env, k);
-
           return apiError(json, "Mot de passe incorrect", 401);
         }
 
@@ -988,6 +1019,17 @@ var worker_default = {
 
       if (!(await auth(request, env)))
         return apiError(json, "Non autoris\xE9", 401);
+      if (p === "/api/admin/gmail/status" && request.method === "GET")
+        return gmailStatus(env);
+      if (p === "/api/admin/gmail/send" && request.method === "POST")
+        return gmailSend(request, env);
+      if (p === "/api/admin/gmail/prepare" && request.method === "POST")
+        return gmailPrepare(request, env);
+      if (p === "/api/admin/gmail/upload" && request.method === "POST") {
+        try { return json(await uploadLinkedFile(request, env)); }
+        catch (error) { return fileError(error); }
+      }
+
       if (p === "/api/admin/storage" && request.method === "GET")
         return json(await storageReport(env, false));
       if (p === "/api/admin/storage/refresh" && request.method === "POST")
@@ -1176,8 +1218,8 @@ var worker_default = {
           return json({ ok: true, ...Object.fromEntries(entries) });
         }
 
-        // Staging sans GITHUB_TOKEN : consultation D1 possible, medias GitHub vides.
-        // Les operations d'ecriture GitHub restent bloquees par gh() sans secret.
+        // Sans GITHUB_TOKEN : consultation D1 possible, galeries non chargées.
+        // Les appels GitHub de gh() restent bloqués sans secret.
         const [s, o, l, ph, vi, ms, pa] = await Promise.all([
           settings(env.DB),
           overrides(env.DB),
@@ -1317,7 +1359,7 @@ var worker_default = {
         );
         return json({ ok: true, contacts: await contacts(env.DB) });
       }
-      // STAGING ONLY: explicit opt-in publication creates a separate durable copy.
+      // La publication avec autorisation explicite crée une copie B2 durable séparée.
       if (p === "/api/messages/publish" && request.method === "POST") {
         const b = await request.json(),
           id = Number(b.id);
@@ -1394,7 +1436,7 @@ var worker_default = {
               "SELECT * FROM published_attachments ORDER BY published_at DESC",
             ).all()
           ).results || [];
-        return json({ ok: true, items: rows });
+        return json({ ok: true, items: rows }, 200, publishedHeaders(request, true));
       }
       if (p === "/api/published/update" && request.method === "POST") {
         const b = await request.json(),
@@ -1533,14 +1575,14 @@ var worker_default = {
           .bind(id)
           .first();
         if (!old) return apiError(json, "Message introuvable", 404);
-        // Delete the private blob first: on R2 failure, keep the D1 reference for retry.
+        // Supprimer d’abord le fichier privé ; en cas d’échec B2, conserver la référence D1.
         if (old.attachment_file_id) {
           if (!env.B2_KEY_ID || !env.B2_APPLICATION_KEY || !env.B2_BUCKET_ID)
             return apiError(json, "Stockage B2 indisponible", 503);
           try {
             await attachmentDelete(env, old.attachment_file_id);
           } catch (error) {
-            console.error("R2 attachment deletion failed", error);
+            console.error("B2 attachment deletion failed", error);
             return apiError(json, "Suppression du fichier impossible. Message conservé, réessayez.", 503);
           }
         }
@@ -1887,6 +1929,8 @@ var worker_default = {
           ? new Map([
               ["kind", "videos"],
               ["title", url.searchParams.get("title") || ""],
+              ["dateVideo", url.searchParams.get("dateVideo") || ""],
+              ["evenement", url.searchParams.get("evenement") || ""],
               [
                 "file",
                 {
@@ -1921,6 +1965,9 @@ var worker_default = {
             },
             400,
           );
+        const dateVideo = kind === "videos" ? String(f.get("dateVideo") || "") : "";
+        if (!validVideoDate(dateVideo))
+          return apiError(json, "Date de vidéo invalide.", 400);
         const bytes = await file.arrayBuffer();
         if (kind !== "videos" && !validFileSignature(file, bytes))
           return apiError(json, "Signature de fichier invalide", 400);
@@ -1968,6 +2015,8 @@ var worker_default = {
                   titre: String(f.get("title") || ""),
                   url: "/api/media/file?kind=videos&file=" + name,
                   direct: true,
+                  dateVideo,
+                  evenement: String(f.get("evenement") || "").trim().slice(0, 120),
                   visible: true,
                   ajouteLe: new Date().toISOString(),
                 }
@@ -2036,7 +2085,7 @@ var worker_default = {
         }
         return json({ ok: true });
       }
-      // Staging protection: gallery mutations must never write or delete the official GitHub repository.
+      // Les modifications de galerie utilisent D1 et B2, sans écrire ni supprimer dans le dépôt GitHub officiel.
       if (p === "/api/photos/upload" && request.method === "POST") {
         try {
           return json({ ok: true, photos: await uploadPhoto(request, env) });
@@ -2177,13 +2226,8 @@ var worker_default = {
         if (!/^[A-Za-z0-9_-]{11}$/.test(id))
           return apiError(json, "Le lien YouTube n\u2019est pas reconnu.", 400);
 
-        if (
-          b.dateVideo &&
-          (!/^\d{4}-\d{2}-\d{2}$/.test(b.dateVideo) ||
-            Number.isNaN(Date.parse(b.dateVideo)) ||
-            new Date(b.dateVideo).toISOString().slice(0, 10) !== b.dateVideo)
-        )
-          return apiError(json, "Date de vid\xE9o invalide.", 400);
+        if (!validVideoDate(b.dateVideo))
+          return apiError(json, "Date de vidéo invalide.", 400);
 
         const d = await videoData(env);
 
@@ -2199,7 +2243,7 @@ var worker_default = {
             evenement: b.evenement,
             visible: b.visible !== false,
             principale: !!b.principale,
-            ajouteLe: /* @__PURE__ */ new Date().toISOString(),
+            ajouteLe: new Date().toISOString(),
           }),
         );
 
@@ -2214,8 +2258,10 @@ var worker_default = {
       }
 
       if (p === "/api/videos/update" && request.method === "POST") {
-        const b = await request.json(),
-          d = await videoData(env);
+        const b = await request.json();
+        if (!validVideoDate(b.dateVideo))
+          return apiError(json, "Date de vidéo invalide.", 400);
+        const d = await videoData(env);
 
         let found = false,
           vs = d.videos,
@@ -2228,6 +2274,10 @@ var worker_default = {
               return {
                 ...v,
                 titre: String(b.titre || v.titre).slice(0, 120),
+                ...(b.dateVideo === undefined ? {} : { dateVideo: b.dateVideo }),
+                ...(b.evenement === undefined ? {} : {
+                  evenement: String(b.evenement || "").trim().slice(0, 120),
+                }),
                 visible: main || b.visible !== false,
                 principale: main,
               };
