@@ -26,8 +26,8 @@ test("Chromium 390 px : formulaires administratifs, erreurs, confirmations et na
   const papers=[{fichier:"papier.txt",titre:"Papier témoin",nomOriginal:"papier.txt",datePapier:year+"-01-01",visible:true,mime_type:"text/plain",url:site+"/api/media/file?kind=papiers&file=papier.txt"}];
   const contacts=[{id:1,prenom:"Alice",nom:"Fictive",email:"alice@example.invalid",telephone:"",active:0,approval_status:"pending",updated_at:year+"-01-01 10:00:00"}];
   const messages=[{id:1,prenom:"Alice",contact:"alice@example.invalid",message:"Message fictif",date_creation:year+"-01-01 10:00:00",lu:1,treated:0,attachment_file_id:"fiction",attachment_name:"photo.jpg",attachment_type:"image/jpeg",attachment_size:100}];
-  const posts=[{id:"fake-forum",nickname:"Danseur fictif",body:"Message de test",created_at:Date.now()-10000,expires_at:Date.now()+100000,hidden:0,parent_id:null}];
-  const overrides=[],fail=new Set(),calls=[];
+  const posts=[1,2,3].map(i=>({id:"fake-forum-"+i,nickname:"Danseur fictif "+i,body:"Message de test",created_at:Date.now()-10000,expires_at:Date.now()+100000,hidden:0,parent_id:null}));
+  const overrides=[],fail=new Set(),transport=new Set(),calls=[];let failForumId="";
   const data=()=>({ok:true,settings,photos,papers,videos:[],contacts,messages,overrides,locations:[],nextEvent:{date:year+"-12-31"},posts});
   await context.route("**/*",async route=>{
     const req=route.request(),u=new URL(req.url()),p=u.pathname,method=req.method();
@@ -38,6 +38,7 @@ test("Chromium 390 px : formulaires administratifs, erreurs, confirmations et na
       if(method==="POST"){
         let body={};try{body=req.postDataJSON()||{};}catch{}
         calls.push({p,body});
+        if(transport.delete(p))return route.abort("failed");
         if(fail.delete(p))return route.fulfill({status:503,json:{ok:false,error:simulated}});
         if(p==="/api/links"){settings.links=body.links;return route.fulfill({json:{ok:true,links:settings.links}});}
         if(p==="/api/presentation"){settings.baletiText=body.text;return route.fulfill({json:{ok:true}});}
@@ -50,7 +51,10 @@ test("Chromium 390 px : formulaires administratifs, erreurs, confirmations et na
         if(p==="/api/admin/contacts/save"){contacts.push({...body,id:2,active:0,approval_status:"pending"});return route.fulfill({json:data()});}
         if(p==="/api/messages/publish"){messages[0].published_count=1;return route.fulfill({json:{ok:true,publishedId:"fake-id"}});}
         if(p==="/api/messages/read"||p==="/api/messages/treated")return route.fulfill({json:{ok:true,messages}});
-        if(p==="/api/forum/moderate"){posts[0].hidden=1;return route.fulfill({json:{ok:true}});}
+        if(p==="/api/forum/moderate"){
+          if(body.id===failForumId){failForumId="";return route.fulfill({status:503,json:{ok:false,error:simulated}});}
+          const post=posts.find(x=>x.id===body.id);assert(post);post.hidden=1;return route.fulfill({json:{ok:true}});
+        }
         if(p==="/api/login")return route.fulfill({json:{ok:true,authenticated:true}});
         return route.fulfill({status:400,json:{ok:false,error:"Écriture non prévue par le test"}});
       }
@@ -127,6 +131,13 @@ test("Chromium 390 px : formulaires administratifs, erreurs, confirmations et na
     });
     await t.test("Présentation : texte conservé après erreur et enregistrement",async()=>{
       await go("admin-presentation.html","#presentation");
+      const draft="Texte conservé malgré une connexion interrompue";
+      await page.locator("#presentation").fill(draft);
+      transport.add("/api/presentation");
+      await page.locator("#savePresentation").tap();
+      await page.locator("#msg.error").waitFor();
+      assert.equal(await page.locator("#presentation").inputValue(),draft);
+      assert.match(await page.locator("#msg").innerText(),/fetch|network|réseau|connexion/i);
       await checkFailureAndRetry({field:page.locator("#presentation"),value:"Présentation retouchée (test)",button:page.locator("#savePresentation"),endpoint:"/api/presentation",status:"#msg",success:"Présentation enregistrée."});
       assert.equal(settings.baletiText,"Présentation retouchée (test)");
     });
@@ -192,6 +203,17 @@ test("Chromium 390 px : formulaires administratifs, erreurs, confirmations et na
       await button.tap();await page.locator(".ba-confirm [value=yes]").tap();
       await page.locator("#posts article.hidden").waitFor();
       assert.equal(count("/api/forum/moderate"),1);
+      // En modération groupée, un premier succès ne doit pas masquer
+      // l'échec du second ; la sélection restante permet de reprendre.
+      await page.locator("#selectAll").check();
+      failForumId="fake-forum-3";
+      await page.locator("#hideSelected").tap();await page.locator(".ba-confirm [value=yes]").tap();
+      await seen("#status","1 message(s) masqué(s) sur 2");
+      assert(await page.locator('[data-post-id="fake-forum-3"]').isChecked());
+      assert.equal(await page.locator("#selectedCount").innerText(),"1 sélectionné");
+      await page.locator("#hideSelected").tap();await page.locator(".ba-confirm [value=yes]").tap();
+      await page.waitForFunction(()=>document.querySelectorAll("#posts article.hidden").length===3);
+      assert.equal(count("/api/forum/moderate"),4);
       await width("Forum modéré");
     });
     await t.test("Accueil admin et statistiques : navigation et largeur",async()=>{
