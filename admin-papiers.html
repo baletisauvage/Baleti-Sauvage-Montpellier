@@ -238,7 +238,13 @@
       }
       .paper-preview-loading {
         font-size: 13px;
-      }</style
+      }      .wrap .card .paper-menu {grid-template-columns:repeat(auto-fit,minmax(92px,1fr));}
+      .media-trash-item {border-top:1px solid #b9b1a3;padding:12px 0;overflow-wrap:anywhere;}
+      .media-trash-item summary {cursor:pointer;padding:8px 0;}
+      .media-trash-item small {font-size:12px;}
+      .media-trash-item .actions {display:flex;flex-wrap:wrap;gap:8px;}
+      .media-trash-item button {max-width:100%;margin:0;}
+</style
     ><link rel="stylesheet" href="admin-common.css?v=phase6-4" id="baleti-admin-ui"><script src="admin-common.js?v=phase6-4"></script><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
   ><body
     ><main class="wrap"
@@ -262,7 +268,7 @@
           rubrique PAPIERS du site public.</p
         ><div class="paper-menu"
           ><button type="button" data-view="add">Ajouter un papier</button
-          ><button type="button" data-view="gallery">Galerie</button></div
+          ><button type="button" data-view="gallery">Galerie</button><button type="button" data-view="trash">Corbeille</button></div
         ></section
       ><section class="card paper-panel" id="panel-add"
         ><h2 id="ajouter">Ajouter un papier</h2
@@ -286,7 +292,11 @@
       ><section class="card paper-panel" id="panel-gallery"
         ><h2 id="archives">Galerie</h2
         ><p id="galleryStatus" role="status" aria-live="polite"></p><div id="list" class="paper-gallery">Chargement…</div></section
-      ></main
+      ><section class="card paper-panel" id="panel-trash" data-trash-kind="document" aria-label="Corbeille">
+        <h2>Corbeille</h2><p>Les documents sont retirés de la galerie et récupérables pendant 30 jours. L’original d’une pièce jointe reçue reste indépendant de sa publication.</p>
+        <p id="mediaTrashStatus" role="status" aria-live="polite"></p><div id="mediaTrashList"></div>
+        <div class="actions"><button type="button" id="mediaTrashPrev" hidden>Précédent</button><button type="button" id="mediaTrashNext" hidden>Suivant</button></div>
+      </section></main
     ><script>
       const API = "https://baleti-sauvage.baletisauvage.workers.dev",
         status = document.getElementById("status"),
@@ -301,17 +311,19 @@
           );
         document
           .querySelectorAll(".paper-menu button")
-          .forEach((x) =>
-            x.classList.toggle("active", x.dataset.view === name),
-          );
+          .forEach((x) => {
+            const on=x.dataset.view===name;
+            x.classList.toggle("active",on);x.setAttribute("aria-pressed",String(on));
+          });
         history.replaceState(null, "", "?view=" + name);
+        window.__mediaTrashView?.(name);
       }
       document
         .querySelectorAll(".paper-menu button")
         .forEach((b) => (b.onclick = () => view(b.dataset.view)));
       view(
-        new URLSearchParams(location.search).get("view") === "gallery"
-          ? "gallery"
+        ["gallery","trash"].includes(new URLSearchParams(location.search).get("view"))
+          ? new URLSearchParams(location.search).get("view")
           : "add",
       );
       const esc = window.baletiEscape;
@@ -484,7 +496,7 @@
         list.innerHTML = papers
           .map(
             (p, i) =>
-              `<details class="paper"><summary>${esc(p.titre || p.nomOriginal || p.fichier)}</summary><div class="paper-body"><label>Titre<input maxlength="120" data-i="${i}" data-k="titre" value="${esc(p.titre || "")}"></label><div class="checks"><label><input type="checkbox" data-i="${i}" data-k="visible" ${p.visible ? "checked" : ""}> Visible sur le site public</label></div><div class="actions"><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Télécharger</a><button data-save="${i}">Enregistrer</button><button class="delete" data-delete="${i}">Supprimer</button></div></div></details>`,
+              `<details class="paper"><summary>${esc(p.titre || p.nomOriginal || p.fichier)}</summary><div class="paper-body"><label>Titre<input maxlength="120" data-i="${i}" data-k="titre" value="${esc(p.titre || "")}"></label><div class="checks"><label><input type="checkbox" data-i="${i}" data-k="visible" ${p.visible ? "checked" : ""}> Visible sur le site public</label></div><div class="actions"><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Télécharger</a><button data-save="${i}">Enregistrer</button><button class="delete" data-delete="${i}">Mettre à la corbeille</button></div></div></details>`,
           )
           .join("");
         list
@@ -565,7 +577,7 @@
       }
       async function del(i) {
         const p = papers[i];
-        if (!(await baletiConfirm("Supprimer ce papier ?"))) return;
+        if (!(await baletiConfirm("Mettre ce papier à la corbeille pour 30 jours ?"))) return;
         try {
           const d = await req("/api/papers/delete", {
             method: "POST",
@@ -574,7 +586,7 @@
           });
           papers = d.papers || [];
           render();
-          galleryStatus.textContent = "Papier supprimé.";
+          galleryStatus.textContent = "Papier placé à la corbeille.";
         } catch (e) {
           galleryStatus.textContent = "Erreur : " + e.message;
         }
@@ -699,7 +711,7 @@
               actions.append(save);
               const remove = document.createElement("button");
               remove.type = "button";
-              remove.textContent = "Supprimer";
+              remove.textContent = "Mettre à la corbeille";
               remove.className = "delete";
               actions.append(remove);
               form.append(actions);
@@ -742,7 +754,7 @@
               remove.onclick = async () => {
                 if (
                   !(await baletiConfirm(
-                    "Supprimer définitivement cette publication ?",
+                    "Mettre cette publication à la corbeille pour 30 jours ?",
                   ))
                 )
                   return;
@@ -754,6 +766,7 @@
                     body: JSON.stringify({ id: item.id }),
                   });
                   await refresh();
+                  galleryStatus.textContent="Publication placée à la corbeille.";
                 } catch (err) {
                   alert(err.message);
                   remove.disabled = false;
@@ -766,6 +779,7 @@
               "Impossible de charger les publications : " + e.message;
           }
         }
+        window.__refreshMediaGallery=async()=>{await load();await refresh();};
         refresh();
       })();</script
     ><nav class="ba-bottom" aria-label="Navigation administrative" hidden
@@ -847,6 +861,6 @@
       ><form method="dialog" class="ba-actions"
         ><button autofocus>Fermer</button></form
       ></dialog
-    ><script src="admin-navigation.js"></script><script src="admin-badges.js" id="ba-badge-sync"></script></body
+    ><script src="admin-media-trash.js"></script><script src="admin-navigation.js"></script><script src="admin-badges.js" id="ba-badge-sync"></script></body
   ></html
 >

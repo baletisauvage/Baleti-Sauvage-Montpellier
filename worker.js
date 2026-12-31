@@ -13,6 +13,7 @@ import { ensureInitialized, settings, save, overrides, locations, messages } fro
 import { listTrash, moveToTrash, restoreMessage, permanentlyDeleteMessage, purgeExpiredMessages } from "./worker/message-trash.js";
 import { listContactTrash, moveContactsToTrash, restoreContact, purgeContact, purgeExpiredContacts } from "./worker/contact-trash.js";
 import { archivePhoto,listPhotoTrash,restorePhoto,purgePhoto,purgeExpiredPhotos,previewPhoto } from "./worker/photo-trash.js";
+import { validKind,archiveMedia,listMediaTrash,restoreMedia,purgeMedia,purgeExpiredMedia } from "./worker/media-trash.js";
 import { safe, hash, auth, rateKey, reserveLoginAttempt } from "./worker/auth.js";
 import { SITE, headers, json, apiError, secureResponse } from "./worker/http.js";
 import { validHttpUrl, cleanLinks, validEmail, normalizePhone, coordsOK } from "./worker/validation.js";
@@ -61,7 +62,8 @@ var worker_default = {
           try {
             await purgeExpiredMessages(env);
           } finally {
-            await purgeExpiredPhotos(env);
+            try { await purgeExpiredPhotos(env); }
+            finally { await purgeExpiredMedia(env); }
           }
         }
       }
@@ -159,7 +161,7 @@ async function handleRequest(request, env) {
         );
       if (p === "/admin-galerie-b2-v71" && request.method === "GET")
         return new Response(
-          "<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Galerie B2 V7.1</title><style>body{font:16px system-ui;max-width:800px;margin:auto;padding:24px;line-height:1.5}button,input,select{font:inherit;padding:9px;margin:5px}li{margin:10px 0}</style><h1>Administration de la galerie V7.1</h1><p><button id=\"health\" type=\"button\">Vérifier les fichiers B2</button> <button id=\"deephealth\" type=\"button\">Tester la lecture réelle B2</button></p><p>Connecte-toi d'abord à <a href=\"/admin-v71\">l'administration V7.1</a>. Les fichiers du site officiel sont conservés.</p><form id=\"f\"><select name=\"kind\"><option value=\"photos\">Photo JPG</option><option value=\"videos\">Vidéo MP4</option><option value=\"papiers\">PDF</option></select><input name=\"title\" placeholder=\"Titre\"><input type=\"file\" name=\"file\" accept=\"image/jpeg,video/mp4,application/pdf\" required><small>8 Mo maximum par fichier.</small><button>Ajouter sur B2</button></form><p id=\"state\">Prêt</p><ul id=\"list\"></ul><script>var state=document.getElementById('state'),list=document.getElementById('list');document.getElementById('deephealth').onclick=async()=>{state.textContent='Lecture B2 en cours…';try{var r=await fetch('/api/admin/gallery-v71/health/deep'),d=await r.json();state.textContent=JSON.stringify(d,null,2)}catch(e){state.textContent=String(e)}};document.getElementById('health').onclick=async()=>{try{var r=await fetch('/api/admin/gallery-v71/health'),d=await r.json();state.textContent=JSON.stringify(d,null,2)}catch(e){state.textContent=String(e)}};async function load(){try{var r=await fetch('/api/media'),d=await r.json();list.replaceChildren();for(var x of d.files){var li=document.createElement('li'),a=document.createElement('a');a.textContent=x.kind+' / '+x.file;a.href='/api/media/file?kind='+encodeURIComponent(x.kind)+'&file='+encodeURIComponent(x.file);a.target='_blank';li.appendChild(a);if(x.file.startsWith('v71-')){var b=document.createElement('button');b.textContent=x.kind==='photos'?'Mettre à la corbeille':'Supprimer';b.onclick=async function(k,f){if(!confirm(k==='photos'?'Mettre cette photo à la corbeille pour 30 jours ?':'Supprimer ce fichier V7.1 ?'))return;var res=await fetch('/api/admin/gallery-v71/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:k,file:f})});state.textContent=JSON.stringify(await res.json());load()}.bind(null,x.kind,x.file);li.appendChild(b)}list.appendChild(li)}}catch(e){state.textContent=String(e)}}document.getElementById('f').onsubmit=async function(e){e.preventDefault();state.textContent='Envoi en cours…';try{var r=await fetch('/api/admin/gallery-v71/upload',{method:'POST',body:new FormData(e.target)}),d=await r.json();state.textContent=JSON.stringify(d);if(d.ok){e.target.reset();load()}}catch(e){state.textContent=String(e)}};load();</script></html>",
+          "<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Galerie B2 V7.1</title><style>body{font:16px system-ui;max-width:800px;margin:auto;padding:24px;line-height:1.5}button,input,select{font:inherit;padding:9px;margin:5px}li{margin:10px 0}</style><h1>Administration de la galerie V7.1</h1><p><button id=\"health\" type=\"button\">Vérifier les fichiers B2</button> <button id=\"deephealth\" type=\"button\">Tester la lecture réelle B2</button></p><p>Connecte-toi d'abord à <a href=\"/admin-v71\">l'administration V7.1</a>. Les fichiers du site officiel sont conservés.</p><form id=\"f\"><select name=\"kind\"><option value=\"photos\">Photo JPG</option><option value=\"videos\">Vidéo MP4</option><option value=\"papiers\">PDF</option></select><input name=\"title\" placeholder=\"Titre\"><input type=\"file\" name=\"file\" accept=\"image/jpeg,video/mp4,application/pdf\" required><small>8 Mo maximum par fichier.</small><button>Ajouter sur B2</button></form><p id=\"state\">Prêt</p><ul id=\"list\"></ul><script>var state=document.getElementById('state'),list=document.getElementById('list');document.getElementById('deephealth').onclick=async()=>{state.textContent='Lecture B2 en cours…';try{var r=await fetch('/api/admin/gallery-v71/health/deep'),d=await r.json();state.textContent=JSON.stringify(d,null,2)}catch(e){state.textContent=String(e)}};document.getElementById('health').onclick=async()=>{try{var r=await fetch('/api/admin/gallery-v71/health'),d=await r.json();state.textContent=JSON.stringify(d,null,2)}catch(e){state.textContent=String(e)}};async function load(){try{var r=await fetch('/api/media'),d=await r.json();list.replaceChildren();for(var x of d.files){var li=document.createElement('li'),a=document.createElement('a');a.textContent=x.kind+' / '+x.file;a.href='/api/media/file?kind='+encodeURIComponent(x.kind)+'&file='+encodeURIComponent(x.file);a.target='_blank';li.appendChild(a);if(x.file.startsWith('v71-')){var b=document.createElement('button');b.textContent='Mettre à la corbeille';b.onclick=async function(k,f){if(!confirm('Mettre ce fichier à la corbeille pour 30 jours ?'))return;var res=await fetch('/api/admin/gallery-v71/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:k,file:f})});state.textContent=JSON.stringify(await res.json());load()}.bind(null,x.kind,x.file);li.appendChild(b)}list.appendChild(li)}}catch(e){state.textContent=String(e)}}document.getElementById('f').onsubmit=async function(e){e.preventDefault();state.textContent='Envoi en cours…';try{var r=await fetch('/api/admin/gallery-v71/upload',{method:'POST',body:new FormData(e.target)}),d=await r.json();state.textContent=JSON.stringify(d);if(d.ok){e.target.reset();load()}}catch(e){state.textContent=String(e)}};load();</script></html>",
           {
             headers: {
               "Content-Type": "text/html; charset=utf-8",
@@ -1181,7 +1183,7 @@ async function handleRequest(request, env) {
           offset = (page - 1) * limit;
         const [rows, count] = await Promise.all([
           env.DB.prepare(
-            "SELECT m.id,m.prenom,m.contact,m.message,m.date_creation,m.lu,m.attachment_file_id,m.attachment_name,m.attachment_type,m.attachment_size,"+CONTACT_TRASH_FLAG+",(SELECT COUNT(*) FROM published_attachments p WHERE p.source_message_id=m.id) AS published_count,(SELECT COUNT(*) FROM photo_trash t WHERE t.source='published' AND t.source_message_id=m.id) AS published_photo_trash_count FROM messages m WHERE m.trashed_at IS NULL ORDER BY m.id DESC LIMIT ? OFFSET ?",
+            "SELECT m.id,m.prenom,m.contact,m.message,m.date_creation,m.lu,m.attachment_file_id,m.attachment_name,m.attachment_type,m.attachment_size,"+CONTACT_TRASH_FLAG+",(SELECT COUNT(*) FROM published_attachments p WHERE p.source_message_id=m.id) AS published_count,(SELECT COUNT(*) FROM photo_trash t WHERE t.source='published' AND t.source_message_id=m.id) AS published_photo_trash_count,(SELECT COUNT(*) FROM media_trash t WHERE t.source='published' AND t.source_message_id=m.id) AS published_media_trash_count FROM messages m WHERE m.trashed_at IS NULL ORDER BY m.id DESC LIMIT ? OFFSET ?",
           )
             .bind(limit, offset)
             .all(),
@@ -1473,14 +1475,16 @@ async function handleRequest(request, env) {
           });
         if(kind==="photo" && await env.DB.prepare("SELECT photo_key FROM photo_trash WHERE source='published' AND source_message_id=? AND original_name=?").bind(id,name).first())
           return apiError(json,"Photo dans la corbeille : restaure-la depuis PHOTOS.",409);
+        if(validKind(kind) && await env.DB.prepare("SELECT media_key FROM media_trash WHERE kind=? AND source='published' AND source_message_id=? AND original_name=?").bind(kind,id,name).first())
+          return apiError(json,"Publication dans la corbeille : restaure-la depuis "+(kind==="video"?"VIDÉOS.":"PAPIERS."),409);
         const bytes = await attachmentGet(env, m.attachment_file_id);
         const publishedId = crypto.randomUUID();
         await attachmentPut(env, "published/" + publishedId, bytes);
         try {
           const inserted = await env.DB.prepare(
-            "INSERT INTO published_attachments(id,source_message_id,original_name,media_type,title,kind) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM messages WHERE id=? AND trashed_at IS NULL) AND NOT EXISTS(SELECT 1 FROM published_attachments WHERE source_message_id=? AND original_name=?) AND NOT EXISTS(SELECT 1 FROM photo_trash WHERE source='published' AND source_message_id=? AND original_name=?)",
+            "INSERT INTO published_attachments(id,source_message_id,original_name,media_type,title,kind) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM messages WHERE id=? AND trashed_at IS NULL) AND NOT EXISTS(SELECT 1 FROM published_attachments WHERE source_message_id=? AND original_name=?) AND NOT EXISTS(SELECT 1 FROM photo_trash WHERE source='published' AND source_message_id=? AND original_name=?) AND NOT EXISTS(SELECT 1 FROM media_trash WHERE source='published' AND source_message_id=? AND original_name=?)",
           )
-            .bind(publishedId, id, name, type, title, kind, id, id, name, id, name)
+            .bind(publishedId, id, name, type, title, kind, id, id, name, id, name, id, name)
             .run();
           if (!inserted.meta.changes) {
             await attachmentDelete(env, "published/" + publishedId);
@@ -1551,15 +1555,8 @@ async function handleRequest(request, env) {
           .first();
         if (!m) return apiError(json, "Introuvable", 404);
         if(m.kind==="photo")return apiError(json,"Les photos se suppriment depuis la corbeille. Recharge la page PHOTOS.",409);
-        await env.DB.prepare("DELETE FROM published_attachments WHERE id=? AND kind<>'photo'")
-          .bind(b.id)
-          .run();
-        try {
-          await attachmentDelete(env, "published/" + b.id);
-        } catch (e) {
-          console.error("Published file cleanup failed", e);
-        }
-        return json({ ok: true });
+        const r=await archiveMedia(env,m.kind,"published",String(b.id));
+        return r.error?apiError(json,r.error,r.status):json({ok:true,message:"Publication mise à la corbeille pour 30 jours."});
       }
       if (p === "/api/messages/attachment" && request.method === "GET") {
         const id = Number(new URL(request.url).searchParams.get("id"));
@@ -1927,6 +1924,7 @@ async function handleRequest(request, env) {
             invalid = 0,
             duplicates = 0;
           for (const item of d.items) {
+            if(kind==="videos"&&!item?.direct&&/^[A-Za-z0-9_-]{11}$/.test(item?.youtubeId||""))continue;
             const name = item?.fichier;
             if (
               typeof name !== "string" ||
@@ -1953,7 +1951,7 @@ async function handleRequest(request, env) {
           }
           const archivedPhotos=kind==="photos"
             ? new Map(((await env.DB.prepare("SELECT photo_key,b2_file_id FROM photo_trash WHERE source='gallery'").all()).results||[]).map(r=>[r.photo_key,r.b2_file_id]))
-            : new Map();
+            : new Map(((await env.DB.prepare("SELECT media_key,b2_file_id FROM media_trash WHERE kind=? AND source='gallery'").bind(kind==="videos"?"video":"document").all()).results||[]).map(r=>[r.media_key,r.b2_file_id]));
           const indexed = await env.DB.prepare(
             "SELECT b2_file_name,b2_file_id FROM b2_file_index WHERE logical_key LIKE ?",
           )
@@ -2135,31 +2133,8 @@ async function handleRequest(request, env) {
           const r=await archivePhoto(env,"gallery",file);
           return r.error?apiError(json,r.error,r.status):json({ok:true,message:"Photo mise à la corbeille pour 30 jours."});
         }
-        const path =
-          kind === "photos"
-            ? PHOTO_MANIFEST
-            : kind === "videos"
-              ? VIDEO_MANIFEST
-              : PAPER_MANIFEST;
-        const d = await arrayData(env, path);
-        if (!d.items.some((x) => x.fichier === file))
-          return apiError(json, "Introuvable", 404);
-        await saveArray(
-          env,
-          path,
-          d.items.filter((x) => x.fichier !== file),
-          d.file?.sha,
-          "V7.1",
-        );
-        try {
-          await v71GalleryDelete(env, kind, file);
-        } catch (e) {
-          return json({
-            ok: true,
-            warning: "Retiré de la galerie ; nettoyage B2 en attente",
-          });
-        }
-        return json({ ok: true });
+        const r=await archiveMedia(env,kind==="videos"?"video":"document","gallery",file);
+        return r.error?apiError(json,r.error,r.status):json({ok:true,message:"Média mis à la corbeille pour 30 jours."});
       }
       // Les modifications de galerie utilisent D1 et B2, sans écrire ni supprimer dans le dépôt GitHub officiel.
       if (p === "/api/photos/upload" && request.method === "POST") {
@@ -2207,6 +2182,17 @@ async function handleRequest(request, env) {
         return json({ ok: true, photos: ps.map(photoPublic) });
       }
 
+      if (p === "/api/media/trash" && request.method === "GET") {
+        const kind=url.searchParams.get("kind"),raw=url.searchParams.get("page")||"1";
+        if(!validKind(kind)||!/^[1-9]\d{0,5}$/.test(raw))return apiError(json,"Filtre ou page invalide",400);
+        return json(await listMediaTrash(env.DB,kind,Number(raw)),200,publishedHeaders(request,true));
+      }
+      if (["/api/media/trash","/api/media/restore","/api/media/purge"].includes(p) && request.method === "POST") {
+        const b=await request.json().catch(()=>null);
+        const fn=p==="/api/media/trash"?archiveMedia:p==="/api/media/restore"?restoreMedia:purgeMedia;
+        const r=await fn(env,b?.kind,b?.source,b?.key);
+        return r.error?apiError(json,r.error,r.status):json({ok:true});
+      }
       if (p === "/api/photos/trash" && request.method === "GET") {
         const raw=url.searchParams.get("page")||"1";
         if(!/^[1-9]\d{0,5}$/.test(raw))return apiError(json,"Page invalide",400);
@@ -2277,27 +2263,10 @@ async function handleRequest(request, env) {
       }
 
       if (p === "/api/papers/delete" && request.method === "POST") {
-        const b = await request.json(),
-          d = await paperData(env),
-          name = String(b.fichier || "");
-        if (
-          !/^[a-zA-Z0-9_-]+\.(pdf|doc|docx|odt|rtf|txt)$/i.test(name) ||
-          !d.papers.some((x) => x.fichier === name)
-        )
-          return apiError(json, "Document invalide", 400);
-        // Never delete a file while its manifest entry is still present.
-        const ps = d.papers.filter((x) => x.fichier !== name);
-        await savePapers(env, ps, d.file?.sha, "Retrait de la galerie");
-        try {
-          await v71GalleryDelete(env, "papiers", name);
-        } catch (e) {
-          return json({
-            ok: true,
-            papers: ps.map(paperPublic),
-            warning: "Retiré de la galerie ; nettoyage B2 en attente",
-          });
-        }
-        return json({ ok: true, papers: ps.map(paperPublic) });
+        const b=await request.json().catch(()=>null);
+        const r=await archiveMedia(env,"document","gallery",b?.fichier);
+        if(r.error)return apiError(json,r.error,r.status);
+        return json({ok:true,papers:(await paperData(env)).papers.map(paperPublic),message:"Papier mis à la corbeille pour 30 jours."});
       }
 
       if (p === "/api/videos/add" && request.method === "POST") {
@@ -2314,6 +2283,9 @@ async function handleRequest(request, env) {
           return apiError(json, "Date de vidéo invalide.", 400);
 
         const d = await videoData(env);
+        if(d.videos.some(v=>!v.direct&&v.youtubeId===id))return apiError(json,"Ce lien YouTube figure déjà dans la galerie.",409);
+        if(await env.DB.prepare("SELECT media_key FROM media_trash WHERE kind='video' AND source='youtube' AND media_key=?").bind(id).first())
+          return apiError(json,"Ce lien YouTube est dans la corbeille. Restaure-le depuis VIDÉOS.",409);
 
         let vs = d.videos;
 
@@ -2396,25 +2368,10 @@ async function handleRequest(request, env) {
       }
 
       if (p === "/api/videos/delete" && request.method === "POST") {
-        const b = await request.json(),
-          d = await videoData(env),
-          vs = d.videos.filter((v) =>
-            b.fichier
-              ? v.fichier !== b.fichier
-              : v.direct || v.youtubeId !== b.youtubeId,
-          );
-
-        if (vs.length === d.videos.length)
-          return apiError(json, "Vid\xE9o introuvable.", 404);
-
-        await saveVideos(
-          env,
-          vs,
-          d.file?.sha,
-          "Suppression vid\xE9o Bal\xE8ti Sauvage",
-        );
-
-        return json({ ok: true, videos: vs });
+        const b=await request.json().catch(()=>null);
+        const r=await archiveMedia(env,"video",b?.fichier?"gallery":"youtube",b?.fichier||b?.youtubeId);
+        if(r.error)return apiError(json,r.error,r.status);
+        return json({ok:true,videos:(await videoData(env)).videos,message:"Vidéo mise à la corbeille pour 30 jours."});
       }
 
       return apiError(json, "Route inconnue", 404);
