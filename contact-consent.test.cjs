@@ -212,3 +212,73 @@ test('Carnet : regroupement des messages historiques et nouvelle adresse seule p
   assert.equal(context.people.find(p=>!p.c).emails[0],'other@example.invalid');
   assert.match(src,/id="contactEditor"/);assert.match(src,/id="contactSort"/);assert.match(src,/data-edit-contact/);
 });
+
+test('Envoi express : une seule coordonnée valide et active, dans les deux parcours',async t=>{
+  const {default:worker}=await import('./worker.js');
+  const {ensureInitialized}=await import('./worker/database.js');
+  const f=fixture();
+  const env={...envDefaults,DB:f.DB,B2_KEY_ID:'simulation',B2_APPLICATION_KEY:'simulation',B2_BUCKET_ID:'simulation'};
+  const previous=global.fetch;
+  let uploads=0,networkCalls=0,ip=0;
+  global.fetch=async(url,opt={})=>{
+    networkCalls++;
+    url=String(url);
+    if(url.endsWith('/b2_authorize_account'))return Response.json({authorizationToken:'test',apiInfo:{storageApi:{apiUrl:'https://fake.invalid',allowed:{bucketId:'simulation'}}}});
+    if(url==='https://fake.invalid/b2api/v3/b2_get_upload_url')return Response.json({uploadUrl:'https://fake.invalid/upload',authorizationToken:'test'});
+    if(url==='https://fake.invalid/upload'){
+      uploads++;
+      assert.equal(new TextDecoder().decode(opt.body),'Fichier de test');
+      return Response.json({fileId:'fake-'+uploads,fileName:decodeURIComponent(opt.headers['X-Bz-File-Name'])});
+    }
+    throw Error('Appel réseau interdit');
+  };
+  t.after(()=>{global.fetch=previous;f.close()});
+  await ensureInitialized(f.DB);
+  f.d.exec('CREATE TABLE IF NOT EXISTS b2_file_index(logical_key TEXT PRIMARY KEY,b2_file_id TEXT,b2_file_name TEXT,mime_type TEXT)');
+  const add=f.d.prepare('INSERT INTO contacts(prenom,email,telephone,active) VALUES(?,?,?,?)');
+  add.run('Email','  MAIL@example.invalid  ','',1);
+  add.run('Telephone','','+33 6 00 01 02 03',1);
+  add.run('Chiffres','0600010203@example.invalid','',1);
+  add.run('Inactif','inactive@example.invalid','0600010204',0);
+  add.run('Doublon A','duplicate@example.invalid','0600010205',1);
+  add.run('Doublon B','duplicate@example.invalid','0033 6 00 01 02 05',1);
+  const post=(path,b)=>worker.fetch(new Request(API+path,{method:'POST',headers:{Origin:SITE,'CF-Connecting-IP':'192.0.2.'+(++ip),...(b instanceof FormData?{}:{'Content-Type':'application/json'})},body:b instanceof FormData?b:JSON.stringify(b)}),env);
+  const identify=contact=>post('/api/express/identify',{contact});
+  const express=contact=>{
+    const form=new FormData();
+    form.set('express','1');
+    form.set('prenom','Ne pas utiliser');
+    if(contact!==undefined)form.set('contact',contact);
+    form.set('attachment',new Blob(['Fichier de test'],{type:'text/plain'}),'test.txt');
+    return post('/api/messages',form);
+  };
+  for(const contact of [undefined,'','  ','unknown@example.invalid','not-an-email','hello0600010203','0600010203@unknown.invalid','123','0600010204','inactive@example.invalid','duplicate@example.invalid','0600010205','+33 6 00 01 02 05','mail@example.invalid\n','x'.repeat(255)]){
+    const r=await identify(contact);
+    assert.equal(r.status,404,String(contact));
+    assert.equal((await r.json()).prenom,undefined);
+    assert.equal((await express(contact)).status,403,String(contact));
+  }
+  for(const contact of [null,{},[],600010203]){
+    assert.equal((await identify(contact)).status,404);
+    assert.equal((await post('/api/messages',{express:'1',contact})).status,403);
+  }
+  assert.equal(f.d.prepare('SELECT count(*) AS n FROM messages').get().n,0);
+  assert.equal(networkCalls,0);
+  for(const [contact,prenom] of [
+    [' MAIL@EXAMPLE.INVALID ','Email'],['0600010203@example.invalid','Chiffres'],
+    ['06 00 01 02 03','Telephone'],['+33 (6) 00 01 02 03','Telephone'],
+    ['0033 6 00 01 02 03','Telephone'],['33 6 00 01 02 03','Telephone']
+  ]){
+    const r=await identify(contact);
+    assert.equal(r.status,200,contact);
+    assert.equal((await r.json()).prenom,prenom);
+    const sent=await express(contact);
+    assert.equal(sent.status,200,await sent.text());
+    assert.equal(f.d.prepare('SELECT prenom FROM messages ORDER BY id DESC LIMIT 1').get().prenom,prenom);
+  }
+  assert.equal(uploads,6);
+  assert.equal(networkCalls,18);
+  const classic=await post('/api/messages',{prenom:'Visiteur',contact:'unknown@example.invalid',message:'Message classique'});
+  assert.equal(classic.status,200);
+  assert.equal(f.d.prepare('SELECT count(*) AS n FROM messages').get().n,7);
+});

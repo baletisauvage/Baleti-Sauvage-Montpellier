@@ -35,6 +35,23 @@ function matchCoordinates(emailColumn,phoneColumn){
   return "((?<>'' AND lower(trim("+emailColumn+"))=?) OR (?<>'' AND "+phoneSQL(phoneColumn)+"=?))";
 }
 function coordinateArgs(email,phone){return [email,email,phone,phone];}
+// Express identification must match exactly one non-empty, valid coordinate.
+async function findActiveExpressContact(DB,raw){
+  if(typeof raw!=="string"||raw.length>254||/[\x00-\x1f\x7f]/.test(raw))return null;
+  const value=raw.trim();
+  if(!value)return null;
+  let email="",phone="";
+  if(value.includes("@")){
+    if(!validEmail(value))return null;
+    email=value.toLowerCase();
+  }else{
+    const compact=value.replace(/[\s.()-]/g,"").replace(/^0033/,"+33").replace(/^33(?=[1-9]\d{8}$)/,"+33");
+    phone=normalizePhone(compact);
+    if(!phone)return null;
+  }
+  const {results}=await DB.prepare("SELECT prenom FROM contacts WHERE active=1 AND "+matchCoordinates("email","telephone")+" LIMIT 2").bind(...coordinateArgs(email,phone)).all();
+  return results?.length===1?results[0]:null;
+}
 async function saveAdminContact(DB,b,validRecipient){
   const fail=(status,error)=>({status,error});
   if(!b||typeof b!=="object"||Array.isArray(b))return fail(400,"Contact invalide.");
@@ -157,4 +174,4 @@ function validFileSignature(file, bytes) {
   return true;
 }
 
-export { contacts, contactPayload, saveAdminContact, attachmentAllowed, publicRateLimited, validFileSignature };
+export { contacts, contactPayload, findActiveExpressContact, saveAdminContact, attachmentAllowed, publicRateLimited, validFileSignature };

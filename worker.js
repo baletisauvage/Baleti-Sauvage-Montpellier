@@ -3,7 +3,7 @@ import { gmailTheme } from "./worker/gmail-theme.js";
 import { gmailHistory } from "./worker/gmail-history.js";
 import { uploadLinkedFile, downloadLinkedFile, cleanupLinkedFiles, fileError } from "./worker/gmail-files.js";
 import { forumRoute, purgeForum, FORUM_PURGE_CRON } from "./worker/forum.js";
-import { contacts, contactPayload, saveAdminContact, attachmentAllowed, publicRateLimited, validFileSignature } from "./worker/contacts.js";
+import { contacts, contactPayload, findActiveExpressContact, saveAdminContact, attachmentAllowed, publicRateLimited, validFileSignature } from "./worker/contacts.js";
 import { boundedGalleryVideo, boundedAdminForm, uploadPhoto, uploadPaper } from "./worker/uploads.js";
 import { cleanPhoto, photoPublic, photoData, savePhotos, youtubeId, cleanVideo, videoData, saveVideos, chronologicalMedia, cleanPaper, paperPublic, paperData, savePapers, cleanupGithubQueue } from "./worker/media.js";
 import { arrayData, saveArray } from "./worker/github.js";
@@ -289,18 +289,8 @@ var worker_default = {
       if (p === "/api/express/identify" && request.method === "POST") {
         if (await publicRateLimited(request, env, "express-identify", 30))
           return apiError(json, "Trop de tentatives.", 429);
-        const b = await request.json(),
-          value = String(b.contact || "")
-            .trim()
-            .slice(0, 254);
-        const normalized = value
-          .replace(/[^0-9]/g, "")
-          .replace(/^33(?=[1-9])/, "0");
-        const found = await env.DB.prepare(
-          "SELECT prenom FROM contacts WHERE active=1 AND (lower(trim(email))=lower(?) OR replace(replace(replace(replace(telephone,' ',''),'.',''),'-',''),'+33','0')=?) ORDER BY id DESC LIMIT 1",
-        )
-          .bind(value, normalized)
-          .first();
+        const b = await request.json().catch(() => null);
+        const found = await findActiveExpressContact(env.DB, b?.contact);
         if (!found)
           return apiError(json, "Contact actif introuvable.", 404);
         return json({ ok: true, prenom: found.prenom });
@@ -351,15 +341,7 @@ var worker_default = {
         if (!express && !validMessageContact(contact))
           return apiError(json, "Veuillez saisir une adresse e-mail ou un numéro de téléphone valide.", 400);
         if (express) {
-          const value = contact;
-          const normalized = value
-            .replace(/[^0-9]/g, "")
-            .replace(/^33(?=[1-9])/, "0");
-          const found = await env.DB.prepare(
-            "SELECT prenom FROM contacts WHERE active=1 AND (lower(trim(email))=lower(?) OR replace(replace(replace(replace(telephone,' ',''),'.',''),'-',''),'+33','0')=?) ORDER BY id DESC LIMIT 1",
-          )
-            .bind(value, normalized)
-            .first();
+          const found = await findActiveExpressContact(env.DB, get("contact"));
           if (!found)
             return apiError(json, "Contact non actif.", 403);
           prenom = String(found.prenom || "Contact").slice(0, 60);
