@@ -10,13 +10,13 @@ const loader=html.match(/<script>\s*\/\/ Charger les vœux[\s\S]*?<\/script>/)[0
 const start=Date.parse('2027-01-01T00:00:00+01:00'), end=Date.parse('2027-01-08T00:00:00+01:00');
 function simulate(now, {seen=false,sessionSeen=false,visible=true,dialog=false}={}) {
   const inserted=[];
-  vm.runInNewContext(loader,{Date:{now:()=>now},localStorage:{getItem:()=>seen?'1':null},sessionStorage:{getItem:()=>sessionSeen?'1':null},document:{readyState:'complete',visibilityState:visible?'visible':'hidden',querySelector:()=>dialog?{}:null,createElement:()=>({}),head:{append:x=>inserted.push(x)}},setTimeout:f=>f()});
+  vm.runInNewContext(loader,{Date:{now:()=>now},localStorage:{getItem:()=>seen?'1':null},sessionStorage:{getItem:()=>sessionSeen?'1':null},document:{readyState:'complete',visibilityState:visible?'visible':'hidden',querySelector:()=>dialog?{}:null,createElement:()=>({}),head:{append:x=>inserted.push(x)}},setTimeout:f=>f(),clearTimeout:()=>{},window:{addEventListener:()=>{}}});
   return inserted;
 }
 test('Fenêtre exacte en heure de Montpellier, sans chargement hors dates',()=>{
   assert.deepEqual(simulate(start-1),[]);assert.deepEqual(simulate(end),[]);assert.deepEqual(simulate(end+1),[]);
-  assert.equal(simulate(start)[0].src,'voeux-2027.js?v=2');assert.equal(simulate(end-1)[0].src,'voeux-2027.js?v=2');
-  assert.deepEqual(simulate(start,{seen:true}),[]);assert.deepEqual(simulate(start,{sessionSeen:true}),[]);
+  assert.equal(simulate(start)[0].src,'voeux-2027.js?v=3');assert.equal(simulate(end-1)[0].src,'voeux-2027.js?v=3');
+  assert.equal(simulate(start,{seen:true})[0].src,'voeux-2027.js?v=3');assert.equal(simulate(start,{sessionSeen:true})[0].src,'voeux-2027.js?v=3');
   assert.deepEqual(simulate(start,{dialog:true}),[]);assert.deepEqual(simulate(start,{visible:false}),[]);
 });
 test('Charges minimales : photo WebP de moins de 150 Ko et garde inline légère',()=>{
@@ -24,7 +24,7 @@ test('Charges minimales : photo WebP de moins de 150 Ko et garde inline légère
   assert.equal(image.subarray(0,4).toString(),'RIFF');assert.equal(image.subarray(8,12).toString(),'WEBP');assert(image.length<150000);
   assert(zlib.gzipSync(loader).length<600);assert(zlib.gzipSync(code).length<3000);
   assert(!html.includes('assets/voeux-2027.webp'));assert(!html.match(/<script[^>]+src=[^>]+voeux-2027/));
-  assert.match(code,/prefers-reduced-motion:reduce/);assert.match(code,/2027, tout est possible !/);assert.doesNotMatch(code,/voeux-credit|Image satirique générée par IA/);
+  assert.match(code,/prefers-reduced-motion:reduce/);assert.match(code,/2027, tout est possible !/);assert.doesNotMatch(code,/voeux-credit|Image satirique générée par IA/);assert.doesNotMatch(code+loader,/localStorage|sessionStorage/);
 });
 test('Navigateur : dates, mobilité, photo entière, mouvement, fermeture, aucun blocage, respect du mouvement réduit', {skip:process.env.RUN_BROWSER_TESTS!=='1',timeout:130000},async()=>{
   const {chromium}=require('playwright');
@@ -33,7 +33,7 @@ test('Navigateur : dates, mobilité, photo entière, mouvement, fermeture, aucun
   async function run({time,width=390,height=844,reducedMotion='no-preference',badImage=false,seen=false},fn){
     const ctx=await browser.newContext({viewport:{width,height},isMobile:width<600,hasTouch:width<600,deviceScaleFactor:2,reducedMotion,serviceWorkers:'block',timezoneId:'America/New_York'});
     const requests=[],errors=[];
-    await ctx.addInitScript(({time,seen})=>{Date.now=()=>time;if(seen)localStorage.setItem('baleti-voeux-2027-v1','1')},{time,seen});
+    await ctx.addInitScript(({time,seen})=>{Date.now=()=>time;if(seen){localStorage.setItem('baleti-voeux-2027-v1','1');sessionStorage.setItem('baleti-voeux-2027-v1','1')}},{time,seen});
     await ctx.route('**/*',async r=>{
       const u=new URL(r.request().url());
       if(u.origin===site&&u.pathname.startsWith(root)){
@@ -53,7 +53,7 @@ test('Navigateur : dates, mobilité, photo entière, mouvement, fermeture, aucun
   try{
     const layer='#baleti-voeux-2027';
     for(const time of [start-1,end])await run({time},async({page,requests})=>{await page.waitForTimeout(1700);assert(!requests.includes('voeux-2027.js'));assert(!requests.includes('assets/voeux-2027.webp'));assert.equal(await page.locator(layer).count(),0)});
-    await run({time:start,seen:true},async({page,requests})=>{await page.waitForTimeout(1700);assert(!requests.includes('voeux-2027.js'));assert.equal(await page.locator(layer).count(),0)});
+    await run({time:start,seen:true},async({page,requests})=>{await page.locator(layer).waitFor({state:'attached'});assert(requests.includes('voeux-2027.js'));await page.locator(layer+' button').click();await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));await page.locator(layer).waitFor({state:'attached'});});
     for(const width of [320,390,1280])await run({time:start,width,height:width===1280?800:844},async({page,requests,open})=>{
       await page.locator(layer).waitFor({state:'attached'});assert(requests.includes('assets/voeux-2027.webp'));
       const card=page.locator(layer+' figure');assert.equal(await card.evaluate(e=>getComputedStyle(e).animationName),'baleti2027dance');
@@ -66,7 +66,7 @@ test('Navigateur : dates, mobilité, photo entière, mouvement, fermeture, aucun
       assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('baleti-voeux-2027')).pointerEvents),'none');
       if(width===390){await page.locator('#openMenu').tap();await page.locator('#menuScreen.open').waitFor({state:'attached'});assert.equal(await page.locator(layer).count(),0);}
       else{await page.locator(layer+' button').click();assert.equal(await page.locator(layer).count(),0);}
-      const before=requests.filter(n=>n==='voeux-2027.js').length;await open();await page.waitForTimeout(1600);assert.equal(requests.filter(n=>n==='voeux-2027.js').length,before);assert.equal(await page.locator(layer).count(),0);
+      const before=requests.filter(n=>n==='voeux-2027.js').length;await open();await page.locator(layer).waitFor({state:'attached'});assert.equal(requests.filter(n=>n==='voeux-2027.js').length,before+1);assert.equal(await page.evaluate(()=>localStorage.getItem('baleti-voeux-2027-v1')),null);
     });
     await run({time:start,reducedMotion:'reduce'},async({page})=>{await page.locator(layer).waitFor({state:'attached'});assert.equal(await page.locator(layer+' figure').evaluate(e=>getComputedStyle(e).animationName),'none');await page.locator(layer).waitFor({state:'detached',timeout:10000});});
     await run({time:end-1000},async({page})=>{await page.locator(layer).waitFor({state:'attached'});await page.locator(layer).waitFor({state:'detached',timeout:3000});});

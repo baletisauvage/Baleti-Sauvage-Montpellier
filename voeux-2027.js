@@ -2,14 +2,9 @@
 (() => {
   'use strict';
   const start = 1798758000000, end = 1799362800000;
-  const key = 'baleti-voeux-2027-v1';
   const opened = () => document.querySelector('#menuScreen.open,.modal.open,#photoLightbox.open');
-  const seen = () => {
-    try { if (localStorage.getItem(key)) return true; } catch (_) {}
-    try { return !!sessionStorage.getItem(key); } catch (_) { return false; }
-  };
   const eligible = () => Date.now() >= start && Date.now() < end &&
-    document.visibilityState === 'visible' && !opened() && !seen() &&
+    document.visibilityState === 'visible' && !opened() &&
     !document.getElementById('baleti-voeux-2027');
   if (!eligible()) return;
 
@@ -91,9 +86,6 @@
     window.addEventListener('pagehide', dismiss);
     document.head.append(style);
     document.body.append(layer);
-    // Store only the fact that the card has appeared; no visitor identity or tracking.
-    try { localStorage.setItem(key, '1'); } catch (_) {}
-    try { sessionStorage.setItem(key, '1'); } catch (_) {}
     timer = setTimeout(dismiss, Math.max(0, Math.min(8000, end - Date.now())));
   };
   photo.src = 'assets/voeux-2027.webp';
