@@ -114,7 +114,9 @@ test('Chromium mobile : géométrie, ressources, navigation tactile et focus',{s
           }
           return route.abort(); // No live network, analytics or user data.
         });
-        const page=await context.newPage();await page.clock.setFixedTime(fixtureNow);page.on('pageerror',e=>errors.push(e.message));
+        // Freeze the calendar only; preserve real PerformanceNavigationTiming measurements.
+        await context.addInitScript(fixed=>{const NativeDate=Date;window.Date=new Proxy(NativeDate,{construct:(target,args)=>Reflect.construct(target,args.length?args:[fixed]),apply:()=>new NativeDate(fixed).toString(),get:(target,prop,receiver)=>prop==='now'?()=>fixed:Reflect.get(target,prop,receiver)});},fixtureNow.getTime());
+        const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
         const layout=selectors=>page.evaluate(sel=>({
           viewport:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,
           boxes:sel.map(s=>{const r=document.querySelector(s).getBoundingClientRect();return ['x','y','width','height'].map(k=>Math.round(r[k]));})
