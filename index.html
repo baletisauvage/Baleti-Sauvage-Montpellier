@@ -3107,8 +3107,19 @@
         }
         return guess;
       }
+      function eventCoordinates(lat, lng) {
+        if (
+          lat == null || lng == null ||
+          String(lat).trim() === "" || String(lng).trim() === ""
+        ) return null;
+        const a = Number(lat), b = Number(lng);
+        return Number.isFinite(a) && Number.isFinite(b) &&
+          a >= -90 && a <= 90 && b >= -180 && b <= 180 &&
+          !(a === 0 && b === 0) ? [a, b] : null;
+      }
       function info() {
         let s = STATE?.settings || {},
+          usualCoordinates = eventCoordinates(s.usualLat, s.usualLng),
           now = Date.now(),
           standardTime = s.mode === "sun" ? "14:00" : "21:30",
           overrides = (STATE?.overrides || [])
@@ -3128,6 +3139,10 @@
             ),
           o = overrides[0];
         if (o) {
+          const place = o.place || s.usualPlace || "",
+            coordinates = eventCoordinates(o.lat, o.lng) ||
+              (String(place).trim() === String(s.usualPlace || "").trim()
+                ? usualCoordinates : null);
           return {
             d: new Date(o.event_date + "T12:00:00"),
             o: {
@@ -3138,22 +3153,18 @@
               time: o.time || standardTime,
               place: o.place || s.usualPlace || "",
             },
-            pos: [
-              Number(o.lat ?? s.usualLat ?? FALLBACK[0]),
-              Number(o.lng ?? s.usualLng ?? FALLBACK[1]),
-            ],
+            coordinates,
+            pos: coordinates || FALLBACK,
             time: o.time || standardTime,
-            place: o.place || s.usualPlace || "",
+            place,
           };
         }
         let d = nextDate(s.mode);
         return {
           d,
           o: {},
-          pos: [
-            Number(s.usualLat ?? FALLBACK[0]),
-            Number(s.usualLng ?? FALLBACK[1]),
-          ],
+          coordinates: usualCoordinates,
+          pos: usualCoordinates || FALLBACK,
           time: standardTime,
           place: s.usualPlace || "",
         };
@@ -3172,20 +3183,9 @@
             (Math.abs(+n.o.lat - +s.usualLat) > 0.00001 ||
               Math.abs(+n.o.lng - +s.usualLng) > 0.00001),
           cancelled = n.o.cancelled === true || Number(n.o.cancelled) === 1,
-          hasCoords =
-            n.o.lat != null &&
-            n.o.lng != null &&
-            String(n.o.lat).trim() !== "" &&
-            String(n.o.lng).trim() !== "" &&
-            Number.isFinite(Number(n.o.lat)) &&
-            Number.isFinite(Number(n.o.lng)) &&
-            Number(n.o.lat) >= -90 &&
-            Number(n.o.lat) <= 90 &&
-            Number(n.o.lng) >= -180 &&
-            Number(n.o.lng) <= 180,
-          googleMapsUrl = hasCoords
+          googleMapsUrl = n.coordinates
             ? "https://www.google.com/maps/search/?api=1&query=" +
-              encodeURIComponent(Number(n.o.lat) + "," + Number(n.o.lng))
+              encodeURIComponent(n.coordinates.join(","))
             : "https://www.google.com/maps/search/?api=1&query=" +
               encodeURIComponent(
                 String(n.place || s.usualPlace || "Montpellier"),
@@ -3264,7 +3264,9 @@
         if (map) {
           map.setView(n.pos, 15);
           if (marker) marker.remove();
-          marker = L.marker(n.pos).addTo(map).bindPopup(esc(n.place));
+          marker = n.coordinates
+            ? L.marker(n.pos).addTo(map).bindPopup(esc(n.place))
+            : null;
         }
       }
       let leafletPromise = null;
