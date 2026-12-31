@@ -164,7 +164,7 @@ test("Chromium 390 px : formulaires administratifs, erreurs, confirmations et na
       await page.locator(".ba-confirm [value=no]").click();assert.equal(count("/api/papers/delete"),0);
       await page.locator("#list [data-delete]").click();
       await page.locator(".ba-confirm [value=yes]").click();
-      await seen("#galleryStatus","Papier supprimé.");assert.equal(count("/api/papers/delete"),1);
+      await seen("#galleryStatus","Papier placé à la corbeille.");assert.equal(count("/api/papers/delete"),1);
     });
     await t.test("Contacts : dialogue, saisie préservée, succès sans inscription",async()=>{
       await go("admin-contacts.html","#contactNew");

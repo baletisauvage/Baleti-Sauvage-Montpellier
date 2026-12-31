@@ -69,6 +69,10 @@ async function init(DB) {
     DB.prepare(
       "CREATE TABLE IF NOT EXISTS photo_trash (source TEXT NOT NULL CHECK(source IN ('gallery','published')), photo_key TEXT NOT NULL, metadata TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, source_message_id INTEGER, original_name TEXT, b2_file_id TEXT, trashed_at INTEGER NOT NULL, purge_started INTEGER, mutation TEXT NOT NULL, PRIMARY KEY(source,photo_key))",
     ),
+    DB.prepare(
+      "CREATE TABLE IF NOT EXISTS media_trash (kind TEXT NOT NULL CHECK(kind IN ('video','document')), source TEXT NOT NULL CHECK(source IN ('gallery','youtube','published')), media_key TEXT NOT NULL, metadata TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, source_message_id INTEGER, original_name TEXT, b2_file_id TEXT, trashed_at INTEGER NOT NULL, purge_started INTEGER, mutation TEXT NOT NULL, PRIMARY KEY(kind,source,media_key))",
+    ),
+    DB.prepare("CREATE INDEX IF NOT EXISTS idx_media_trash_message ON media_trash(source_message_id,original_name)"),
   ]);
 
   await ensureColumns(DB, "contacts", {
@@ -201,7 +205,7 @@ async function messages(DB) {
   return (
     (
       await DB.prepare(
-        "SELECT m.id,m.prenom,m.contact,m.contact_id,m.message,m.date_creation,m.lu,m.treated,m.attachment_file_id,m.attachment_name,m.attachment_type,m.attachment_size,"+CONTACT_TRASH_FLAG+",(SELECT COUNT(*) FROM published_attachments p WHERE p.source_message_id=m.id) AS published_count,(SELECT COUNT(*) FROM photo_trash t WHERE t.source='published' AND t.source_message_id=m.id) AS published_photo_trash_count FROM messages m WHERE m.trashed_at IS NULL ORDER BY m.id DESC LIMIT 200",
+        "SELECT m.id,m.prenom,m.contact,m.contact_id,m.message,m.date_creation,m.lu,m.treated,m.attachment_file_id,m.attachment_name,m.attachment_type,m.attachment_size,"+CONTACT_TRASH_FLAG+",(SELECT COUNT(*) FROM published_attachments p WHERE p.source_message_id=m.id) AS published_count,(SELECT COUNT(*) FROM photo_trash t WHERE t.source='published' AND t.source_message_id=m.id) AS published_photo_trash_count,(SELECT COUNT(*) FROM media_trash t WHERE t.source='published' AND t.source_message_id=m.id) AS published_media_trash_count FROM messages m WHERE m.trashed_at IS NULL ORDER BY m.id DESC LIMIT 200",
       ).all()
     ).results || []
   );
