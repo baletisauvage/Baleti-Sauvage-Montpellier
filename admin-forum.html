@@ -181,13 +181,20 @@
           }
           await load();
         } catch (e) {
-          status.textContent =
+          const message =
             done +
             " message(s) masqué(s) sur " +
             ids.length +
             " : " +
             e.message;
           await load();
+          // Ne pas effacer l'erreur par le compteur du rechargement ; garder
+          // les messages non traités sélectionnés s'ils sont encore visibles.
+          const remaining = new Set(ids.slice(done));
+          posts.querySelectorAll("input[data-post-id]").forEach((input) => {
+            input.checked = remaining.has(input.dataset.postId);
+          });
+          status.textContent = message;
         } finally {
           busy = false;
           updateSelection();
