@@ -3,7 +3,7 @@ import { gmailTheme } from "./worker/gmail-theme.js";
 import { gmailHistory } from "./worker/gmail-history.js";
 import { uploadLinkedFile, downloadLinkedFile, cleanupLinkedFiles, fileError } from "./worker/gmail-files.js";
 import { forumRoute, purgeForum, FORUM_PURGE_CRON } from "./worker/forum.js";
-import { contacts, contactPayload, findActiveExpressContact, saveAdminContact, attachmentAllowed, publicRateLimited, validFileSignature } from "./worker/contacts.js";
+import { contacts, contactPayload, matchCoordinates, coordinateArgs, CONTACT_TRASH_FLAG, findActiveExpressContact, saveAdminContact, attachmentAllowed, publicRateLimited, validFileSignature } from "./worker/contacts.js";
 import { boundedGalleryVideo, boundedAdminForm, uploadPhoto, uploadPaper } from "./worker/uploads.js";
 import { cleanPhoto, photoPublic, photoData, savePhotos, youtubeId, cleanVideo, videoData, saveVideos, chronologicalMedia, cleanPaper, paperPublic, paperData, savePapers, cleanupGithubQueue } from "./worker/media.js";
 import { arrayData, saveArray } from "./worker/github.js";
@@ -11,6 +11,7 @@ import { API_ORIGIN, PHOTO_MANIFEST, VIDEO_MANIFEST, PAPER_MANIFEST } from "./wo
 import { v71B2Auth, v71GalleryPut, v71GalleryDelete, v71MediaCopy, attachmentPut, attachmentGet, attachmentDelete, storageReport } from "./worker/storage.js";
 import { ensureInitialized, settings, save, overrides, locations, messages } from "./worker/database.js";
 import { listTrash, moveToTrash, restoreMessage, permanentlyDeleteMessage, purgeExpiredMessages } from "./worker/message-trash.js";
+import { listContactTrash, moveContactsToTrash, restoreContact, purgeContact, purgeExpiredContacts } from "./worker/contact-trash.js";
 import { safe, hash, auth, rateKey, reserveLoginAttempt } from "./worker/auth.js";
 import { SITE, headers, json, apiError, secureResponse } from "./worker/http.js";
 import { validHttpUrl, cleanLinks, validEmail, normalizePhone, coordsOK } from "./worker/validation.js";
@@ -53,7 +54,11 @@ var worker_default = {
       try {
         await cleanupLinkedFiles(env);
       } finally {
-        await purgeExpiredMessages(env);
+        try {
+          await purgeExpiredContacts(env.DB);
+        } finally {
+          await purgeExpiredMessages(env);
+        }
       }
       return;
     }
@@ -430,22 +435,19 @@ async function handleRequest(request, env) {
           c = contactPayload(b);
         if (!c || b.consent !== true)
           return apiError(json, "Prénom et au moins un e-mail ou téléphone valide obligatoires.", 400);
+        const match = matchCoordinates("email","telephone"), args=coordinateArgs(c.email,c.telephone);
         const exists = await env.DB.prepare(
-          "SELECT id,approval_status FROM contacts WHERE (email<>'' AND email=?) OR (telephone<>'' AND telephone=?) ORDER BY id DESC LIMIT 1",
-        )
-          .bind(c.email, c.telephone)
-          .first();
+          "SELECT id,approval_status FROM contacts WHERE "+match+" ORDER BY id DESC LIMIT 1",
+        ).bind(...args).first();
         if (!exists)
           await env.DB.prepare(
-            "INSERT INTO contacts(prenom,email,telephone,consent,active,approval_status) VALUES(?,?,?,1,0,'pending')",
-          )
-            .bind(c.prenom, c.email, c.telephone)
-            .run();
+            "INSERT INTO contacts(prenom,email,telephone,consent,active,approval_status) SELECT ?,?,?,1,0,'pending' WHERE NOT EXISTS(SELECT 1 FROM contacts WHERE "+match+")",
+          ).bind(c.prenom,c.email,c.telephone,...args).run();
         else
           // An inactive address-book entry may ask to subscribe explicitly.
           // Never reactivate, override a refusal, or transfer consent to
           // another coordinate: require the exact matching pair and review.
-          await env.DB.prepare("UPDATE contacts SET consent=1,approval_status='pending',updated_at=CURRENT_TIMESTAMP WHERE id=? AND active=0 AND consent=0 AND approval_status='approved' AND lower(trim(email))=? AND telephone=?")
+          await env.DB.prepare("UPDATE contacts SET consent=1,approval_status='pending',updated_at=CURRENT_TIMESTAMP WHERE id=? AND trashed_at IS NULL AND active=0 AND consent=0 AND approval_status='approved' AND lower(trim(email))=? AND telephone=?")
             .bind(exists.id,c.email,c.telephone).run();
         return json({
           ok: true,
@@ -490,7 +492,7 @@ async function handleRequest(request, env) {
         const tokenHash = await hash(token),
           now = Math.floor(Date.now() / 1000);
         const row = await env.DB.prepare(
-          "SELECT email,prenom,telephone,expires_at FROM contact_optin_tokens WHERE token_hash=?",
+          "SELECT t.email,t.prenom,t.telephone,t.expires_at FROM contact_optin_tokens t WHERE t.token_hash=? AND NOT EXISTS(SELECT 1 FROM contacts c WHERE c.trashed_at IS NOT NULL AND lower(trim(c.email))=lower(trim(t.email)))",
         )
           .bind(tokenHash)
           .first();
@@ -511,7 +513,7 @@ async function handleRequest(request, env) {
             "INSERT INTO contacts(prenom,email,telephone,active) SELECT prenom,email,telephone,1 FROM contact_optin_tokens WHERE token_hash=? AND expires_at>? AND NOT EXISTS(SELECT 1 FROM contacts WHERE email=(SELECT email FROM contact_optin_tokens WHERE token_hash=?))",
           ).bind(tokenHash, now, tokenHash),
           env.DB.prepare(
-            "UPDATE contacts SET active=1,updated_at=CURRENT_TIMESTAMP WHERE email=(SELECT email FROM contact_optin_tokens WHERE token_hash=? AND expires_at>?) AND active=0",
+            "UPDATE contacts SET active=1,updated_at=CURRENT_TIMESTAMP WHERE email=(SELECT email FROM contact_optin_tokens WHERE token_hash=? AND expires_at>?) AND active=0 AND trashed_at IS NULL",
           ).bind(tokenHash, now),
           // A confirmed subscription supersedes any earlier unsubscribe request.
           env.DB.prepare(
@@ -566,7 +568,7 @@ async function handleRequest(request, env) {
         if (!env.RESEND_API_KEY || !env.UNSUBSCRIBE_FROM_EMAIL)
           return apiError(json, "Confirmation par email indisponible pour le moment.", 503);
         const existing = await env.DB.prepare(
-          "SELECT id FROM contacts WHERE email=? AND active=1 LIMIT 1",
+          "SELECT id FROM contacts WHERE email=? AND active=1 AND trashed_at IS NULL LIMIT 1",
         )
           .bind(email)
           .first();
@@ -695,7 +697,7 @@ async function handleRequest(request, env) {
         // has not expired at execution time, not merely at the earlier SELECT.
         const result = await env.DB.batch([
           env.DB.prepare(
-            "UPDATE contacts SET active=0,updated_at=CURRENT_TIMESTAMP WHERE email=(SELECT email FROM unsubscribe_tokens WHERE token_hash=? AND expires_at>?) AND active=1",
+            "UPDATE contacts SET active=0,consent=CASE WHEN trashed_at IS NOT NULL THEN 0 ELSE consent END,approval_status=CASE WHEN trashed_at IS NOT NULL AND approval_status='pending' THEN 'approved' ELSE approval_status END,updated_at=CURRENT_TIMESTAMP WHERE email=(SELECT email FROM unsubscribe_tokens WHERE token_hash=? AND expires_at>?) AND (active=1 OR trashed_at IS NOT NULL)",
           ).bind(tokenHash, now),
           // A confirmed unsubscribe also cancels outstanding opt-in requests.
           env.DB.prepare(
@@ -1026,7 +1028,9 @@ async function handleRequest(request, env) {
         if(!validRecipient(email))return json({ok:false,error:"Adresse invalide."},400);
         const prenom=String(b.prenom||"").trim().slice(0,60);
         // Explicit address-book addition does not subscribe or reactivate anyone.
-        await env.DB.prepare("INSERT INTO contacts(prenom,email,telephone,consent,active,approval_status) SELECT ?,?,'',0,0,'approved' WHERE NOT EXISTS(SELECT 1 FROM contacts WHERE lower(trim(email))=?)").bind(prenom,email,email).run();
+        const added=await env.DB.prepare("INSERT INTO contacts(prenom,email,telephone,consent,active,approval_status) SELECT ?,?,'',0,0,'approved' WHERE NOT EXISTS(SELECT 1 FROM contacts WHERE lower(trim(email))=?)").bind(prenom,email,email).run();
+        if(!added.meta.changes && !await env.DB.prepare("SELECT id FROM contacts WHERE lower(trim(email))=? AND trashed_at IS NULL LIMIT 1").bind(email).first())
+          return apiError(json,"Cette fiche est dans la corbeille. Restaure-la depuis CONTACTS.",409);
         return json({ok:true});
       }
       if (p === "/api/admin/gmail/theme" && ["GET", "POST"].includes(request.method))
@@ -1172,7 +1176,7 @@ async function handleRequest(request, env) {
           offset = (page - 1) * limit;
         const [rows, count] = await Promise.all([
           env.DB.prepare(
-            "SELECT m.id,m.prenom,m.contact,m.message,m.date_creation,m.lu,m.attachment_file_id,m.attachment_name,m.attachment_type,m.attachment_size,(SELECT COUNT(*) FROM published_attachments p WHERE p.source_message_id=m.id) AS published_count FROM messages m WHERE m.trashed_at IS NULL ORDER BY m.id DESC LIMIT ? OFFSET ?",
+            "SELECT m.id,m.prenom,m.contact,m.message,m.date_creation,m.lu,m.attachment_file_id,m.attachment_name,m.attachment_type,m.attachment_size,"+CONTACT_TRASH_FLAG+",(SELECT COUNT(*) FROM published_attachments p WHERE p.source_message_id=m.id) AS published_count FROM messages m WHERE m.trashed_at IS NULL ORDER BY m.id DESC LIMIT ? OFFSET ?",
           )
             .bind(limit, offset)
             .all(),
@@ -1261,18 +1265,17 @@ async function handleRequest(request, env) {
         if (!Number.isSafeInteger(id) || id < 1)
           return apiError(json, "Identifiant invalide", 400);
         const m = await env.DB.prepare(
-          "SELECT prenom,contact FROM messages WHERE id=? AND trashed_at IS NULL",
-        )
-          .bind(id)
-          .first();
+          "SELECT m.prenom,m.contact,"+CONTACT_TRASH_FLAG+" FROM messages m WHERE m.id=? AND m.trashed_at IS NULL",
+        ).bind(id).first();
         if (!m) return apiError(json, "Message introuvable", 404);
+        if(Number(m.contact_trashed))return apiError(json,"Fiche dans la corbeille : restaure-la depuis CONTACTS.",409);
         const raw = String(m.contact || "").trim(),
           email = validEmail(raw) ? raw.toLowerCase() : "",
           phone = normalizePhone(raw.replace(/^0033/, "+33"));
         if (!email && !phone)
           return apiError(json, "Coordonnée non compatible avec les contacts", 400);
-        const match =
-          "((email<>'' AND lower(trim(email))=?) OR (telephone<>'' AND telephone=?))";
+        const match = matchCoordinates("email","telephone"),
+          args = coordinateArgs(email,phone);
         await env.DB.prepare(
           "INSERT INTO contacts(prenom,email,telephone,consent,active,approval_status) SELECT ?,?,?,0,1,'approved' WHERE NOT EXISTS(SELECT 1 FROM contacts WHERE " +
             match +
@@ -1284,16 +1287,15 @@ async function handleRequest(request, env) {
               .slice(0, 60) || "Contact",
             email,
             phone,
-            email,
-            phone,
+            ...args,
           )
           .run();
         const existing = await env.DB.prepare(
           "SELECT active FROM contacts WHERE " +
             match +
-            " ORDER BY active DESC LIMIT 1",
+            " AND trashed_at IS NULL ORDER BY active DESC LIMIT 1",
         )
-          .bind(email, phone)
+          .bind(...args)
           .first();
         if (!existing?.active)
           return apiError(json, "Contact existant inactif : gérer sa fiche dans CONTACTS.", 409);
@@ -1324,11 +1326,10 @@ async function handleRequest(request, env) {
           id = Number(b.id);
         if (!Number.isSafeInteger(id) || id < 1)
           return apiError(json, "Identifiant invalide", 400);
-        await env.DB.prepare(
-          "UPDATE contacts SET active=1,approval_status='approved',updated_at=CURRENT_TIMESTAMP WHERE id=? AND approval_status='pending'",
-        )
-          .bind(id)
-          .run();
+        const updated=await env.DB.prepare(
+          "UPDATE contacts SET active=1,approval_status='approved',updated_at=CURRENT_TIMESTAMP WHERE id=? AND trashed_at IS NULL AND approval_status='pending'",
+        ).bind(id).run();
+        if(!updated.meta.changes)return apiError(json,"Fiche absente ou demande déjà traitée",409);
         return json({ ok: true, contacts: await contacts(env.DB) });
       }
       if (p === "/api/contacts/reject" && request.method === "POST") {
@@ -1336,11 +1337,10 @@ async function handleRequest(request, env) {
           id = Number(b.id);
         if (!Number.isSafeInteger(id) || id < 1)
           return apiError(json, "Identifiant invalide", 400);
-        await env.DB.prepare(
-          "UPDATE contacts SET active=0,approval_status='rejected',updated_at=CURRENT_TIMESTAMP WHERE id=? AND approval_status='pending'",
-        )
-          .bind(id)
-          .run();
+        const updated=await env.DB.prepare(
+          "UPDATE contacts SET active=0,approval_status='rejected',updated_at=CURRENT_TIMESTAMP WHERE id=? AND trashed_at IS NULL AND approval_status='pending'",
+        ).bind(id).run();
+        if(!updated.meta.changes)return apiError(json,"Fiche absente ou demande déjà traitée",409);
         return json({ ok: true, contacts: await contacts(env.DB) });
       }
       if (p === "/api/contacts/deactivate" && request.method === "POST") {
@@ -1355,12 +1355,48 @@ async function handleRequest(request, env) {
         await env.DB.batch(
           [...new Set(ids.map(Number))].map((id) =>
             env.DB.prepare(
-              "UPDATE contacts SET active=0,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+              "UPDATE contacts SET active=0,updated_at=CURRENT_TIMESTAMP WHERE id=? AND trashed_at IS NULL",
             ).bind(id),
           ),
         );
         return json({ ok: true, contacts: await contacts(env.DB) });
       }
+      if (p === "/api/contacts/trash" && request.method === "GET") {
+        const raw = new URL(request.url).searchParams.get("page") || "1";
+        if (!/^[1-9]\d{0,5}$/.test(raw))
+          return apiError(json, "Page invalide", 400);
+        return json(await listContactTrash(env.DB, Number(raw)), 200, {"Cache-Control":"no-store"});
+      }
+
+      if (p === "/api/contacts/trash" && request.method === "POST") {
+        const b = await request.json().catch(() => null);
+        const ids = Array.isArray(b?.ids) ? b.ids : [b?.id];
+        if (!ids.length || ids.length > 200 ||
+            ids.some(id => !Number.isSafeInteger(id) || id < 1))
+          return apiError(json, "Identifiants invalides", 400);
+        const moved = await moveContactsToTrash(env.DB, [...new Set(ids)]);
+        return json({ok:true,moved,contacts:await contacts(env.DB),messages:await messages(env.DB)});
+      }
+
+      if (p === "/api/contacts/restore" && request.method === "POST") {
+        const b = await request.json().catch(() => null);
+        if (!Number.isSafeInteger(b?.id) || b.id < 1)
+          return apiError(json, "Identifiant invalide", 400);
+        if (!await restoreContact(env.DB, b.id))
+          return apiError(json, "Contact non restaurable ou déjà restauré", 409);
+        return json({ok:true,contacts:await contacts(env.DB),messages:await messages(env.DB)});
+      }
+
+      if (p === "/api/contacts/purge" && request.method === "POST") {
+        const b = await request.json().catch(() => null);
+        if (!Number.isSafeInteger(b?.id) || b.id < 1)
+          return apiError(json, "Identifiant invalide", 400);
+        if (!await purgeContact(env.DB,b.id))
+          return apiError(json, "Contact absent de la corbeille", 409);
+        return json({ok:true,contacts:await contacts(env.DB),messages:await messages(env.DB)});
+      }
+
+      // Preserve the explicitly destructive legacy API; the new UI uses trash/purge.
       if (p === "/api/contacts/delete" && request.method === "POST") {
         const b = await request.json();
         const ids = Array.isArray(b.contacts) ? b.contacts : [b.id];

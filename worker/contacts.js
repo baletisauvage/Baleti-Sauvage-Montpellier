@@ -4,7 +4,7 @@ async function contacts(DB) {
   return (
     (
       await DB.prepare(
-        "SELECT id,prenom,nom,email,telephone,active,approval_status,created_at,updated_at FROM contacts ORDER BY id DESC LIMIT 2000",
+        "SELECT id,prenom,nom,email,telephone,active,approval_status,created_at,updated_at FROM contacts WHERE trashed_at IS NULL ORDER BY id DESC LIMIT 2000",
       ).all()
     ).results || []
   );
@@ -28,13 +28,14 @@ function contactPayload(b) {
 }
 // Compare normalized French telephone numbers, including earlier formats.
 function phoneSQL(column) {
-  const clean = "replace(replace(replace(replace(replace(trim("+column+"),' ',''),'.',''),'-',''),'(',''),')','')";
+  const clean = "replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(trim("+column+"),' ',''),'.',''),'-',''),'(',''),')',''),char(9),''),char(10),''),char(13),''),char(160),''),char(8239),'')";
   return "(CASE WHEN substr("+clean+",1,3)='+33' THEN '0'||substr("+clean+",4) WHEN substr("+clean+",1,4)='0033' THEN '0'||substr("+clean+",5) ELSE "+clean+" END)";
 }
 function matchCoordinates(emailColumn,phoneColumn){
   return "((?<>'' AND lower(trim("+emailColumn+"))=?) OR (?<>'' AND "+phoneSQL(phoneColumn)+"=?))";
 }
 function coordinateArgs(email,phone){return [email,email,phone,phone];}
+const CONTACT_TRASH_FLAG = "EXISTS(SELECT 1 FROM contacts ct WHERE ct.trashed_at IS NOT NULL AND (ct.id=m.contact_id OR (trim(ct.email)<>'' AND lower(trim(ct.email))=lower(trim(m.contact))) OR (trim(ct.telephone)<>'' AND "+phoneSQL("ct.telephone")+"="+phoneSQL("m.contact")+"))) AS contact_trashed";
 // Express identification must match exactly one non-empty, valid coordinate.
 async function findActiveExpressContact(DB,raw){
   if(typeof raw!=="string"||raw.length>254||/[\x00-\x1f\x7f]/.test(raw))return null;
@@ -49,7 +50,7 @@ async function findActiveExpressContact(DB,raw){
     phone=normalizePhone(compact);
     if(!phone)return null;
   }
-  const {results}=await DB.prepare("SELECT prenom FROM contacts WHERE active=1 AND "+matchCoordinates("email","telephone")+" LIMIT 2").bind(...coordinateArgs(email,phone)).all();
+  const {results}=await DB.prepare("SELECT prenom FROM contacts WHERE active=1 AND trashed_at IS NULL AND "+matchCoordinates("email","telephone")+" LIMIT 2").bind(...coordinateArgs(email,phone)).all();
   return results?.length===1?results[0]:null;
 }
 async function saveAdminContact(DB,b,validRecipient){
@@ -63,11 +64,11 @@ async function saveAdminContact(DB,b,validRecipient){
   const match=matchCoordinates("email","telephone"),args=coordinateArgs(email,telephone);
   if(b.id===undefined){
     const r=await DB.prepare("INSERT INTO contacts(prenom,nom,email,telephone,consent,active,approval_status) SELECT ?,?,?,?,0,0,'approved' WHERE NOT EXISTS(SELECT 1 FROM contacts WHERE "+match+")").bind(prenom,nom,email,telephone,...args).run();
-    return r.meta.changes?{status:200}:{status:409,error:"Cette adresse ou ce téléphone appartient déjà à une fiche."};
+    return r.meta.changes?{status:200}:{status:409,error:"Cette adresse ou ce téléphone appartient déjà à une fiche (vérifie aussi la corbeille)."};
   }
   const id=b.id;
   if(!Number.isSafeInteger(id)||id<1||!b.expected||typeof b.expected!=="object")return fail(400,"Identifiant ou version invalide.");
-  const old=await DB.prepare("SELECT id,prenom,nom,email,telephone,active,consent,approval_status,updated_at FROM contacts WHERE id=?").bind(id).first();
+  const old=await DB.prepare("SELECT id,prenom,nom,email,telephone,active,consent,approval_status,updated_at FROM contacts WHERE id=? AND trashed_at IS NULL").bind(id).first();
   if(!old)return fail(404,"Contact introuvable.");
   for(const k of ["prenom","nom","email","telephone","updated_at"])if(String(old[k]??"")!==b.expected[k])return fail(409,"La fiche a changé. Recharge les contacts.");
   const oldEmail=String(old.email||"").trim().toLowerCase(),oldPhone=normalizePhone(String(old.telephone||"").replace(/^0033/,"+33"));
@@ -75,7 +76,7 @@ async function saveAdminContact(DB,b,validRecipient){
   // A name correction preserves the existing subscription. Changed coordinates
   // are not proof that the new address/number has consented.
   const active=changed?0:old.active,consent=changed?0:old.consent,approval=changed?(old.approval_status==="rejected"?"rejected":"approved"):old.approval_status;
-  const guard="id=? AND prenom IS ? AND nom IS ? AND email IS ? AND telephone IS ? AND updated_at IS ? AND active IS ? AND consent IS ? AND approval_status IS ? AND NOT EXISTS(SELECT 1 FROM contacts AS other WHERE other.id<>? AND "+matchCoordinates("other.email","other.telephone")+")";
+  const guard="id=? AND trashed_at IS NULL AND prenom IS ? AND nom IS ? AND email IS ? AND telephone IS ? AND updated_at IS ? AND active IS ? AND consent IS ? AND approval_status IS ? AND NOT EXISTS(SELECT 1 FROM contacts AS other WHERE other.id<>? AND "+matchCoordinates("other.email","other.telephone")+")";
   const guardArgs=[id,old.prenom,old.nom,old.email,old.telephone,old.updated_at,old.active,old.consent,old.approval_status,id,...args];
   const qs=[];
   if(changed&&(oldEmail||oldPhone)){
@@ -174,4 +175,4 @@ function validFileSignature(file, bytes) {
   return true;
 }
 
-export { contacts, contactPayload, findActiveExpressContact, saveAdminContact, attachmentAllowed, publicRateLimited, validFileSignature };
+export { contacts, contactPayload, phoneSQL, matchCoordinates, coordinateArgs, CONTACT_TRASH_FLAG, findActiveExpressContact, saveAdminContact, attachmentAllowed, publicRateLimited, validFileSignature };

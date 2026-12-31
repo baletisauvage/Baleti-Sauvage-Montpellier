@@ -228,6 +228,15 @@
       .contact-state{padding:4px 8px;border-radius:12px;background:#eee9df;white-space:nowrap;font-size:12px}.contact-state.is-active{background:#dcebdd;color:#24543f}.contact-state.is-pending{background:#f9edd4;color:#805100}
       .contact-detail{border-top:1px solid #e0d9ce}.contact-detail .actions{margin:10px 0}.contact-detail .edit-action{color:#24543f;border-color:#24543f;background:white}
       .contact-detail .contact-extra{margin:10px 0 4px}.contact-detail .contact-extra>summary{min-height:42px;font-size:14px;justify-content:flex-start}
+      [hidden]{display:none!important}
+      #contactTrashView{border:0;padding:8px 0}
+      #contactTrashStatus{font-size:14px;color:#24543f}
+      #contactTrashList{border:1px solid #d6cec0;border-radius:7px;overflow:hidden;background:#fffdf8}
+      #contactTrashList:empty{border:0}
+      #contactTrashList .trash-contact{display:block;border-top:1px solid #e0d9ce;padding:12px;min-width:0;overflow-wrap:anywhere}
+      #contactTrashList .trash-contact:first-child{border-top:0}
+      .trash-contact summary{cursor:pointer;line-height:1.55}.trash-contact .actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+      .trash-contact button,#contactTrashPrev,#contactTrashNext{min-height:44px}
       #contactEditor{width:min(520px,94vw);max-height:90vh;overflow:auto;background:#fffdf7;color:#17130d;border:1px solid #b9b1a3;border-radius:10px;padding:20px;box-shadow:0 12px 40px #0004}
       #contactEditor::backdrop{background:#17130d66}#contactEditor h2{margin:0 0 14px;font:26px Georgia,serif}
       #contactEditor label{display:grid;gap:5px;font-size:14px;margin:10px 0}#contactEditor input{width:100%;padding:10px;border:1px solid #b9b1a3;border-radius:5px;background:white;font-size:16px}
@@ -258,10 +267,16 @@
           ><span>Contacts</span></h1
         ><div class="head-actions"><button type="button" id="contactNew">＋ Nouveau contact</button><button type="button" id="contactNewMessage">✉ Nouveau message</button></div></div>
         <div class="contacts-controls"><div class="search-sort"><input id="search" type="search" aria-label="Rechercher un contact" placeholder="Rechercher un nom, e-mail ou téléphone"><select id="contactSort" aria-label="Trier les contacts"><option value="name">Prénom A → Z</option><option value="last">Nom A → Z</option><option value="recent">Plus récents</option></select></div>
-        <div class="filters"><button data-filter="all" class="active" aria-pressed="true">Tous</button><button data-filter="pending" aria-pressed="false">À valider</button><button data-filter="active" aria-pressed="false">Actifs</button><button data-filter="noconsent" aria-pressed="false">Non actifs</button><button data-filter="messages" aria-pressed="false">Issus des messages</button></div>
+        <div class="filters"><button data-filter="all" class="active" aria-pressed="true">Tous</button><button data-filter="pending" aria-pressed="false">À valider</button><button data-filter="active" aria-pressed="false">Actifs</button><button data-filter="noconsent" aria-pressed="false">Non actifs</button><button data-filter="messages" aria-pressed="false">Issus des messages</button><button type="button" id="contactTrashToggle" aria-pressed="false">Corbeille</button></div>
         <div class="contact-mail-tools"><label><input type="checkbox" id="contactSelectAll"> Tout sélectionner (e-mails)</label><span id="contactMailCount"></span><button type="button" id="contactBulkMail" hidden>Message groupé</button></div></div>
         <div id="status" role="status"></div><p class="stats" id="stats">Chargement…</p></section>
-      <section id="contactListSection" class="card"><div id="list"></div></section></main>
+      <section id="contactListSection" class="card"><div id="list"></div></section>
+      <section id="contactTrashView" class="card" hidden aria-label="Corbeille des contacts">
+        <p>Les fiches sont récupérables pendant 30 jours. Les messages restent conservés. Une restauration ne réabonne pas le contact.</p>
+        <p id="contactTrashStatus" role="status" aria-live="polite"></p>
+        <div id="contactTrashList"></div>
+        <div class="actions"><button type="button" id="contactTrashPrev" hidden>Précédent</button><button type="button" id="contactTrashNext" hidden>Suivant</button></div>
+      </section></main>
       <dialog id="contactEditor" aria-labelledby="contactEditorTitle"><form id="contactForm"><h2 id="contactEditorTitle">Nouveau contact</h2><div class="editor-names"><label>Prénom<input name="prenom" maxlength="60" autocomplete="given-name"></label><label>Nom (facultatif)<input name="nom" maxlength="80" autocomplete="family-name"></label></div><label>Adresse e-mail<input name="email" type="email" maxlength="254" autocomplete="email"></label><label>Téléphone / WhatsApp<input name="telephone" type="tel" maxlength="40" autocomplete="tel"></label><p class="editor-note" id="contactEditorNote"></p><p id="contactEditorError" role="alert"></p><div class="editor-actions"><button type="button" id="contactEditorCancel">Annuler</button><button type="submit">Enregistrer</button></div></form></dialog
     ><script>
       const API = "https://baleti-sauvage.baletisauvage.workers.dev",
@@ -273,7 +288,7 @@
         people = [],
         filter = "all",
         query = "", sort = "name";
-      const contactSelected=new Map();let mailRows=[];
+      const contactSelected=new Map();let mailRows=[];let trashActive=false,trashPage=1,trashSeq=0,trashBusy=false;
       function updateContactMail(){const select=document.getElementById("contactSelectAll"),button=document.getElementById("contactBulkMail"),count=document.getElementById("contactMailCount");const n=contactSelected.size;select.checked=mailRows.length>0&&n===mailRows.length;select.indeterminate=n>0&&n<mailRows.length;select.disabled=!mailRows.length;count.textContent=n?n+" sélectionné(s)":"";button.hidden=n<1;button.textContent=n>1?"Message groupé ("+n+")":"Écrire au contact";}
       function contactMailDirectory(){return people.flatMap(p=>p.emails.map(email=>({email,name:p.prenom})));}
       document.getElementById("contactNewMessage").onclick=()=>window.baletiOpenComposer(API,[],()=>{},contactMailDirectory());
@@ -340,6 +355,7 @@
           bind(g, ks);
         }
         for (const m of messages) {
+          if(Number(m.contact_trashed))continue;
           const linked=m.contact_id?groups.find(g=>g.contacts.some(c=>Number(c.id)===Number(m.contact_id))):null;
           if(linked){linked.messages.push(m);continue;}
           let ks = keys(m.contact),
@@ -387,7 +403,53 @@
       const fold=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
       const predicates={all:()=>true,pending:x=>x.cs.some(c=>c.approval_status==="pending"),active:x=>x.active,messages:x=>!x.cs.length&&x.ms.length,noconsent:x=>!x.active&&x.cs.length&&!x.cs.some(c=>c.approval_status==="pending")};
       const filterLabels={all:"Tous",pending:"À valider",active:"Actifs",noconsent:"Non actifs",messages:"Issus des messages"};
-      function chooseFilter(value){filter=value;document.querySelectorAll("[data-filter]").forEach(b=>{const on=b.dataset.filter===value;b.classList.toggle("active",on);b.setAttribute("aria-pressed",String(on));});}
+      const trashToggle=document.getElementById("contactTrashToggle"),trashView=document.getElementById("contactTrashView"),
+        trashList=document.getElementById("contactTrashList"),trashStatus=document.getElementById("contactTrashStatus"),
+        trashPrev=document.getElementById("contactTrashPrev"),trashNext=document.getElementById("contactTrashNext");
+      function setTrashView(on){
+        trashActive=on;
+        trashToggle.classList.toggle("active",on);trashToggle.setAttribute("aria-pressed",String(on));
+        trashView.hidden=!on;
+        for(const node of [document.querySelector(".search-sort"),document.querySelector(".contact-mail-tools"),document.getElementById("contactListSection"),ST,S])node.hidden=on;
+        if(!on){trashSeq++;trashList.replaceChildren();}
+      }
+      function chooseFilter(value){setTrashView(false);filter=value;document.querySelectorAll("[data-filter]").forEach(b=>{const on=b.dataset.filter===value;b.classList.toggle("active",on);b.setAttribute("aria-pressed",String(on));});}
+      const trashDate=seconds=>new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",dateStyle:"medium",timeStyle:"short"}).format(new Date(seconds*1000));
+      async function loadContactTrash(page=1,notice=""){
+        const seq=++trashSeq;trashStatus.textContent="Chargement…";trashList.replaceChildren();trashPrev.hidden=trashNext.hidden=true;
+        try{
+          const j=await call("/api/contacts/trash?page="+page);
+          if(seq!==trashSeq||!trashActive)return;
+          if(!j.items.length&&page>1)return loadContactTrash(page-1,notice);
+          trashPage=page;
+          trashStatus.textContent=(notice?notice+" — ":"")+(j.total?j.total+" fiche(s) dans la corbeille.":"La corbeille est vide.");
+          trashPrev.hidden=page===1;trashNext.hidden=page*j.limit>=j.total;
+          for(const c of j.items){
+            const d=document.createElement("details");d.className="trash-contact";
+            const expired=c.trashed_at+j.retention<=j.serverTime;
+            d.innerHTML=`<summary><strong>${esc(fullName(c))}</strong> · ${esc(c.email||c.telephone||"Sans coordonnées")}<br><small>${expired?"Suppression définitive en attente":"Récupérable jusqu’au "+esc(trashDate(c.trashed_at+j.retention))}</small></summary><p>${esc(c.email||"")}${c.email&&c.telephone?" · ":""}${esc(c.telephone||"")}</p><div class="actions">${expired?"":'<button type="button" data-contact-restore>Restaurer</button>'}<button type="button" class="danger" data-contact-purge>Supprimer définitivement</button></div>`;
+            for(const button of d.querySelectorAll("button"))button.onclick=async()=>{
+              if(trashBusy)return;
+              const purge=button.hasAttribute("data-contact-purge");trashBusy=true;
+              try{
+                if(purge&&!(await baletiConfirm("Supprimer définitivement cette fiche contact ? Cette action est irréversible. Les messages restent conservés.")))return;
+                button.disabled=true;
+                const result=await post(purge?"/api/contacts/purge":"/api/contacts/restore",{id:c.id});
+                contacts=result.contacts;messages=result.messages;rebuild();
+                await loadContactTrash(trashPage,purge?"Fiche supprimée définitivement.":"Fiche restaurée sans réabonnement.");
+              }catch(e){if(trashActive)await loadContactTrash(trashPage,"Erreur : "+e.message);}
+              finally{trashBusy=false;button.disabled=false;}
+            };
+            trashList.append(d);
+          }
+        }catch(e){if(seq===trashSeq)trashStatus.textContent="Erreur : "+e.message;}
+      }
+      trashToggle.onclick=()=>{
+        contactSelected.clear();mailRows=[];updateContactMail();setTrashView(true);
+        document.querySelectorAll("[data-filter]").forEach(b=>{b.classList.remove("active");b.setAttribute("aria-pressed","false");});
+        loadContactTrash();
+      };
+      trashPrev.onclick=()=>loadContactTrash(trashPage-1);trashNext.onclick=()=>loadContactTrash(trashPage+1);
       const editor=document.getElementById("contactEditor"),form=document.getElementById("contactForm"),editorError=document.getElementById("contactEditorError");
       let editing=null,saving=false;
       function openEditor(record=null,seed={}){
@@ -506,11 +568,7 @@
           (x.active && x.c
             ? '<button data-off="' + x.c.id + '">DÉSACTIVER</button>'
             : "") +
-          (x.c
-            ? '<button class="danger" data-del="' +
-              x.c.id +
-              '">SUPPRIMER LE CONTACT</button>'
-            : "") +
+          (x.cs.length?x.cs.map(c=>'<button type="button" class="danger" data-del="'+Number(c.id)+'">Mettre à la corbeille'+(x.cs.length>1?' · '+esc(c.email||c.telephone||c.prenom):'')+'</button>').join(""):"") +
            '</div><details class="contact-extra"><summary>Options de correspondance</summary>' +
            replyBox(
             x.prenom,
@@ -577,20 +635,20 @@
             (b.onclick = async () => {
               if (
                 !(await baletiConfirm(
-                  "Supprimer la fiche CONTACT ? Les messages restent conservés.",
+                  "Mettre cette fiche contact à la corbeille ? Elle sera désactivée et récupérable pendant 30 jours. Les messages restent conservés.",
                 ))
               )
                 return;
               try {
-                let j = await post("/api/contacts/delete", {
-                  id: +b.dataset.del,
-                });
-                contacts = j.contacts || [];
+                b.disabled=true;
+                let j = await post("/api/contacts/trash", {id: +b.dataset.del});
+                contacts = j.contacts || [];messages=j.messages||[];
                 rebuild();
-                S.textContent =
-                  "✓ Fiche contact supprimée. Les messages sont conservés.";
+                S.textContent = j.moved?"Fiche placée à la corbeille. Les messages sont conservés.":"Fiche déjà absente de la liste.";
+
               } catch (e) {
                 S.textContent = "× " + e.message;
+                b.disabled=false;
               }
             }),
         );

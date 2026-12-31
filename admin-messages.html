@@ -715,7 +715,7 @@
       function visibleMessages(){return renderedGroups.filter(groupVisible).flatMap(g=>g.rows);}
       function selectedRecipients(){
         const map=new Map();
-        for(const m of visibleMessages())if(selectedMessages.has(String(m.id))){
+        for(const m of visibleMessages())if(selectedMessages.has(String(m.id))&&!Number(m.contact_trashed)){
           const linked=m.contact_id?contacts.find(c=>Number(c.id)===Number(m.contact_id)):null;const email=linked?window.baletiReplyCoords(linked.email).email:window.baletiReplyCoords(m.contact).email;if(email&&!map.has(email))map.set(email,{email,name:(linked?linked.prenom:m.prenom)||""});
         }
         return [...map.values()];
@@ -975,7 +975,7 @@
         const c = linked?{...replyCoords(linked.telephone),email:replyCoords(linked.email).email}:replyCoords(m.contact),
           existing = linked||indexedContact(c),
           extra =
-            (existing
+            (Number(m.contact_trashed)?'<small>Contact en corbeille — restaurer dans CONTACTS.</small>':existing
               ? '<small class="active-contact">' +
                 (Number(existing.active)
                   ? "✓ Contact actif"
@@ -995,7 +995,7 @@
               ? "✓ Traité — rouvrir"
               : "Marquer comme traité") +
             "</button></div>";
-        return replyBox(linked?linked.prenom:m.prenom, c.email, c.phone, (linked?'<small>Réponse aux coordonnées actuelles de la fiche contact.</small>':"")+extra);
+        return replyBox(linked?linked.prenom:m.prenom, Number(m.contact_trashed)?"":c.email, Number(m.contact_trashed)?"":c.phone, (linked?'<small>Réponse aux coordonnées actuelles de la fiche contact.</small>':"")+extra);
       }
       function wireMessageReplies() {
         window.baletiWireReplies(API);
@@ -1251,7 +1251,7 @@ ${esc(m.message||"")}${m.attachment_name?"\nPièce jointe : "+esc(m.attachment_n
         if(trashActive)loadTrash();
         else{trashSeq++;trashList.replaceChildren();}
       });
-      function mailDirectory(){const knownIds=new Set(contacts.map(c=>Number(c.id)));return [...contacts.map(c=>({email:c.email,name:c.prenom})),...messages.filter(m=>!m.contact_id||!knownIds.has(Number(m.contact_id))).map(m=>({email:window.baletiReplyCoords(m.contact).email,name:m.prenom}))].filter(p=>p.email);}
+      function mailDirectory(){const knownIds=new Set(contacts.map(c=>Number(c.id)));return [...contacts.map(c=>({email:c.email,name:c.prenom})),...messages.filter(m=>!Number(m.contact_trashed)&&(!m.contact_id||!knownIds.has(Number(m.contact_id)))).map(m=>({email:window.baletiReplyCoords(m.contact).email,name:m.prenom}))].filter(p=>p.email);}
       document.getElementById("newMessage").onclick=()=>window.baletiOpenComposer(API,[],()=>{if(sentActive)loadSent(true);},mailDirectory());
       async function load() {
         try {
