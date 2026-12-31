@@ -2208,7 +2208,7 @@
       .express-area [hidden] {
         display: none !important;
       }
-      .express-area h3 {
+      #messages .message-send-heading {
         margin: 0 0 14px;
       }
       .express-area p {
@@ -2912,7 +2912,7 @@
         ><button class="close" type="button" aria-label="Fermer">×</button
         ><h2>MESSAGE</h2
         ><section id="expressArea" class="express-area"
-          ><h3>ENVOI EXPRESS</h3
+          ><h3 class="message-send-heading">ENVOI EXPRESS</h3
           ><p id="expressIntro"
             >Réservé aux contacts inscrits. Saisissez vos coordonnées une seule
             fois sur cet appareil.</p
@@ -2947,7 +2947,7 @@
               >Changer de contact</button
             ></form
           ><p id="expressStatus" role="status"></p></section
-        ><p>Ou envoyer un message classique :</p
+        ><h3 class="message-send-heading">ENVOI CLASSIQUE</h3
         ><form id="messageForm" class="form"
           ><input
             id="name"
