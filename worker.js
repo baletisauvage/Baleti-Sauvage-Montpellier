@@ -12,6 +12,7 @@ import { v71B2Auth, v71GalleryPut, v71GalleryDelete, v71MediaCopy, attachmentPut
 import { ensureInitialized, settings, save, overrides, locations, messages } from "./worker/database.js";
 import { listTrash, moveToTrash, restoreMessage, permanentlyDeleteMessage, purgeExpiredMessages } from "./worker/message-trash.js";
 import { listContactTrash, moveContactsToTrash, restoreContact, purgeContact, purgeExpiredContacts } from "./worker/contact-trash.js";
+import { archivePhoto,listPhotoTrash,restorePhoto,purgePhoto,purgeExpiredPhotos,previewPhoto } from "./worker/photo-trash.js";
 import { safe, hash, auth, rateKey, reserveLoginAttempt } from "./worker/auth.js";
 import { SITE, headers, json, apiError, secureResponse } from "./worker/http.js";
 import { validHttpUrl, cleanLinks, validEmail, normalizePhone, coordsOK } from "./worker/validation.js";
@@ -57,7 +58,11 @@ var worker_default = {
         try {
           await purgeExpiredContacts(env.DB);
         } finally {
-          await purgeExpiredMessages(env);
+          try {
+            await purgeExpiredMessages(env);
+          } finally {
+            await purgeExpiredPhotos(env);
+          }
         }
       }
       return;
@@ -87,7 +92,7 @@ async function handleRequest(request, env) {
       const origin = request.headers.get("Origin");
       const path = new URL(request.url).pathname;
       if (
-        (path === "/api/published/admin/file" || path === "/api/published/admin") &&
+        (path === "/api/published/admin/file" || path === "/api/published/admin" || path === "/api/photos/trash/file") &&
         (origin === SITE || origin === PUBLISHED_ADMIN_ORIGIN)
       )
         return new Response(null, {
@@ -154,7 +159,7 @@ async function handleRequest(request, env) {
         );
       if (p === "/admin-galerie-b2-v71" && request.method === "GET")
         return new Response(
-          "<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Galerie B2 V7.1</title><style>body{font:16px system-ui;max-width:800px;margin:auto;padding:24px;line-height:1.5}button,input,select{font:inherit;padding:9px;margin:5px}li{margin:10px 0}</style><h1>Administration de la galerie V7.1</h1><p><button id=\"health\" type=\"button\">Vérifier les fichiers B2</button> <button id=\"deephealth\" type=\"button\">Tester la lecture réelle B2</button></p><p>Connecte-toi d'abord à <a href=\"/admin-v71\">l'administration V7.1</a>. Les fichiers du site officiel sont conservés.</p><form id=\"f\"><select name=\"kind\"><option value=\"photos\">Photo JPG</option><option value=\"videos\">Vidéo MP4</option><option value=\"papiers\">PDF</option></select><input name=\"title\" placeholder=\"Titre\"><input type=\"file\" name=\"file\" accept=\"image/jpeg,video/mp4,application/pdf\" required><small>8 Mo maximum par fichier.</small><button>Ajouter sur B2</button></form><p id=\"state\">Prêt</p><ul id=\"list\"></ul><script>var state=document.getElementById('state'),list=document.getElementById('list');document.getElementById('deephealth').onclick=async()=>{state.textContent='Lecture B2 en cours…';try{var r=await fetch('/api/admin/gallery-v71/health/deep'),d=await r.json();state.textContent=JSON.stringify(d,null,2)}catch(e){state.textContent=String(e)}};document.getElementById('health').onclick=async()=>{try{var r=await fetch('/api/admin/gallery-v71/health'),d=await r.json();state.textContent=JSON.stringify(d,null,2)}catch(e){state.textContent=String(e)}};async function load(){try{var r=await fetch('/api/media'),d=await r.json();list.replaceChildren();for(var x of d.files){var li=document.createElement('li'),a=document.createElement('a');a.textContent=x.kind+' / '+x.file;a.href='/api/media/file?kind='+encodeURIComponent(x.kind)+'&file='+encodeURIComponent(x.file);a.target='_blank';li.appendChild(a);if(x.file.startsWith('v71-')){var b=document.createElement('button');b.textContent='Supprimer';b.onclick=async function(k,f){if(!confirm('Supprimer ce fichier V7.1 ?'))return;var res=await fetch('/api/admin/gallery-v71/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:k,file:f})});state.textContent=JSON.stringify(await res.json());load()}.bind(null,x.kind,x.file);li.appendChild(b)}list.appendChild(li)}}catch(e){state.textContent=String(e)}}document.getElementById('f').onsubmit=async function(e){e.preventDefault();state.textContent='Envoi en cours…';try{var r=await fetch('/api/admin/gallery-v71/upload',{method:'POST',body:new FormData(e.target)}),d=await r.json();state.textContent=JSON.stringify(d);if(d.ok){e.target.reset();load()}}catch(e){state.textContent=String(e)}};load();</script></html>",
+          "<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Galerie B2 V7.1</title><style>body{font:16px system-ui;max-width:800px;margin:auto;padding:24px;line-height:1.5}button,input,select{font:inherit;padding:9px;margin:5px}li{margin:10px 0}</style><h1>Administration de la galerie V7.1</h1><p><button id=\"health\" type=\"button\">Vérifier les fichiers B2</button> <button id=\"deephealth\" type=\"button\">Tester la lecture réelle B2</button></p><p>Connecte-toi d'abord à <a href=\"/admin-v71\">l'administration V7.1</a>. Les fichiers du site officiel sont conservés.</p><form id=\"f\"><select name=\"kind\"><option value=\"photos\">Photo JPG</option><option value=\"videos\">Vidéo MP4</option><option value=\"papiers\">PDF</option></select><input name=\"title\" placeholder=\"Titre\"><input type=\"file\" name=\"file\" accept=\"image/jpeg,video/mp4,application/pdf\" required><small>8 Mo maximum par fichier.</small><button>Ajouter sur B2</button></form><p id=\"state\">Prêt</p><ul id=\"list\"></ul><script>var state=document.getElementById('state'),list=document.getElementById('list');document.getElementById('deephealth').onclick=async()=>{state.textContent='Lecture B2 en cours…';try{var r=await fetch('/api/admin/gallery-v71/health/deep'),d=await r.json();state.textContent=JSON.stringify(d,null,2)}catch(e){state.textContent=String(e)}};document.getElementById('health').onclick=async()=>{try{var r=await fetch('/api/admin/gallery-v71/health'),d=await r.json();state.textContent=JSON.stringify(d,null,2)}catch(e){state.textContent=String(e)}};async function load(){try{var r=await fetch('/api/media'),d=await r.json();list.replaceChildren();for(var x of d.files){var li=document.createElement('li'),a=document.createElement('a');a.textContent=x.kind+' / '+x.file;a.href='/api/media/file?kind='+encodeURIComponent(x.kind)+'&file='+encodeURIComponent(x.file);a.target='_blank';li.appendChild(a);if(x.file.startsWith('v71-')){var b=document.createElement('button');b.textContent=x.kind==='photos'?'Mettre à la corbeille':'Supprimer';b.onclick=async function(k,f){if(!confirm(k==='photos'?'Mettre cette photo à la corbeille pour 30 jours ?':'Supprimer ce fichier V7.1 ?'))return;var res=await fetch('/api/admin/gallery-v71/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:k,file:f})});state.textContent=JSON.stringify(await res.json());load()}.bind(null,x.kind,x.file);li.appendChild(b)}list.appendChild(li)}}catch(e){state.textContent=String(e)}}document.getElementById('f').onsubmit=async function(e){e.preventDefault();state.textContent='Envoi en cours…';try{var r=await fetch('/api/admin/gallery-v71/upload',{method:'POST',body:new FormData(e.target)}),d=await r.json();state.textContent=JSON.stringify(d);if(d.ok){e.target.reset();load()}}catch(e){state.textContent=String(e)}};load();</script></html>",
           {
             headers: {
               "Content-Type": "text/html; charset=utf-8",
@@ -1176,7 +1181,7 @@ async function handleRequest(request, env) {
           offset = (page - 1) * limit;
         const [rows, count] = await Promise.all([
           env.DB.prepare(
-            "SELECT m.id,m.prenom,m.contact,m.message,m.date_creation,m.lu,m.attachment_file_id,m.attachment_name,m.attachment_type,m.attachment_size,"+CONTACT_TRASH_FLAG+",(SELECT COUNT(*) FROM published_attachments p WHERE p.source_message_id=m.id) AS published_count FROM messages m WHERE m.trashed_at IS NULL ORDER BY m.id DESC LIMIT ? OFFSET ?",
+            "SELECT m.id,m.prenom,m.contact,m.message,m.date_creation,m.lu,m.attachment_file_id,m.attachment_name,m.attachment_type,m.attachment_size,"+CONTACT_TRASH_FLAG+",(SELECT COUNT(*) FROM published_attachments p WHERE p.source_message_id=m.id) AS published_count,(SELECT COUNT(*) FROM photo_trash t WHERE t.source='published' AND t.source_message_id=m.id) AS published_photo_trash_count FROM messages m WHERE m.trashed_at IS NULL ORDER BY m.id DESC LIMIT ? OFFSET ?",
           )
             .bind(limit, offset)
             .all(),
@@ -1466,18 +1471,20 @@ async function handleRequest(request, env) {
             alreadyPublished: true,
             publishedId: existing.id,
           });
+        if(kind==="photo" && await env.DB.prepare("SELECT photo_key FROM photo_trash WHERE source='published' AND source_message_id=? AND original_name=?").bind(id,name).first())
+          return apiError(json,"Photo dans la corbeille : restaure-la depuis PHOTOS.",409);
         const bytes = await attachmentGet(env, m.attachment_file_id);
         const publishedId = crypto.randomUUID();
         await attachmentPut(env, "published/" + publishedId, bytes);
         try {
           const inserted = await env.DB.prepare(
-            "INSERT INTO published_attachments(id,source_message_id,original_name,media_type,title,kind) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM messages WHERE id=? AND trashed_at IS NULL)",
+            "INSERT INTO published_attachments(id,source_message_id,original_name,media_type,title,kind) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM messages WHERE id=? AND trashed_at IS NULL) AND NOT EXISTS(SELECT 1 FROM published_attachments WHERE source_message_id=? AND original_name=?) AND NOT EXISTS(SELECT 1 FROM photo_trash WHERE source='published' AND source_message_id=? AND original_name=?)",
           )
-            .bind(publishedId, id, name, type, title, kind, id)
+            .bind(publishedId, id, name, type, title, kind, id, id, name, id, name)
             .run();
           if (!inserted.meta.changes) {
             await attachmentDelete(env, "published/" + publishedId);
-            return apiError(json, "Message placé dans la corbeille", 409);
+            return apiError(json, "Message ou publication modifié(e). Recharge avant de réessayer.", 409);
           }
         } catch (e) {
           try {
@@ -1518,7 +1525,7 @@ async function handleRequest(request, env) {
           .first();
         if (!old)
           return apiError(json, "Publication introuvable", 404);
-        await env.DB.prepare(
+        const updated=await env.DB.prepare(
           "UPDATE published_attachments SET title=?,date_media=?,credit=?,visible=?,principale=? WHERE id=?",
         )
           .bind(
@@ -1530,6 +1537,7 @@ async function handleRequest(request, env) {
             id,
           )
           .run();
+        if(!updated.meta.changes)return apiError(json,"Photo ou publication absente de la galerie",409);
         return json({ ok: true });
       }
       if (p === "/api/published/delete" && request.method === "POST") {
@@ -1537,12 +1545,13 @@ async function handleRequest(request, env) {
         if (!/^[a-f0-9-]{36}$/.test(String(b.id || "")))
           return apiError(json, "ID invalide", 400);
         const m = await env.DB.prepare(
-          "SELECT id FROM published_attachments WHERE id=?",
+          "SELECT id,kind FROM published_attachments WHERE id=?",
         )
           .bind(b.id)
           .first();
         if (!m) return apiError(json, "Introuvable", 404);
-        await env.DB.prepare("DELETE FROM published_attachments WHERE id=?")
+        if(m.kind==="photo")return apiError(json,"Les photos se suppriment depuis la corbeille. Recharge la page PHOTOS.",409);
+        await env.DB.prepare("DELETE FROM published_attachments WHERE id=? AND kind<>'photo'")
           .bind(b.id)
           .run();
         try {
@@ -1942,8 +1951,11 @@ async function handleRequest(request, env) {
             )
               missing++;
           }
+          const archivedPhotos=kind==="photos"
+            ? new Map(((await env.DB.prepare("SELECT photo_key,b2_file_id FROM photo_trash WHERE source='gallery'").all()).results||[]).map(r=>[r.photo_key,r.b2_file_id]))
+            : new Map();
           const indexed = await env.DB.prepare(
-            "SELECT b2_file_name FROM b2_file_index WHERE logical_key LIKE ?",
+            "SELECT b2_file_name,b2_file_id FROM b2_file_index WHERE logical_key LIKE ?",
           )
             .bind("media:" + kind + ":%")
             .all();
@@ -1954,7 +1966,7 @@ async function handleRequest(request, env) {
             );
             if (
               !row.b2_file_name?.startsWith("media/" + kind + "/") ||
-              !files.has(name)
+              (!files.has(name)&&(!archivedPhotos.has(name)||archivedPhotos.get(name)!==row.b2_file_id))
             )
               orphaned++;
           }
@@ -2119,6 +2131,10 @@ async function handleRequest(request, env) {
           !/^v71-[a-f0-9-]{36}\.(jpg|mp4|pdf)$/.test(file)
         )
           return apiError(json, "Suppression limitée aux nouveaux fichiers V7.1", 400);
+        if(kind==="photos"){
+          const r=await archivePhoto(env,"gallery",file);
+          return r.error?apiError(json,r.error,r.status):json({ok:true,message:"Photo mise à la corbeille pour 30 jours."});
+        }
         const path =
           kind === "photos"
             ? PHOTO_MANIFEST
@@ -2191,28 +2207,36 @@ async function handleRequest(request, env) {
         return json({ ok: true, photos: ps.map(photoPublic) });
       }
 
+      if (p === "/api/photos/trash" && request.method === "GET") {
+        const raw=url.searchParams.get("page")||"1";
+        if(!/^[1-9]\d{0,5}$/.test(raw))return apiError(json,"Page invalide",400);
+        return json(await listPhotoTrash(env.DB,Number(raw)),200,publishedHeaders(request,true));
+      }
+      if (p === "/api/photos/trash/file" && request.method === "GET") {
+        const r=await previewPhoto(env,url.searchParams.get("source"),url.searchParams.get("key"));
+        if(r.error)return json({ok:false,error:r.error},r.status,publishedHeaders(request,true));
+        return new Response(r.body,{headers:headers({...publishedHeaders(request,true),"Content-Type":r.mime,"Content-Security-Policy":"default-src 'none'; sandbox","X-Content-Type-Options":"nosniff"})});
+      }
+      if (p === "/api/photos/trash" && request.method === "POST") {
+        const b=await request.json().catch(()=>null);
+        const r=await archivePhoto(env,b?.source,b?.key);
+        return r.error?apiError(json,r.error,r.status):json({ok:true});
+      }
+      if (p === "/api/photos/restore" && request.method === "POST") {
+        const b=await request.json().catch(()=>null);
+        const r=await restorePhoto(env,b?.source,b?.key);
+        return r.error?apiError(json,r.error,r.status):json({ok:true});
+      }
+      if (p === "/api/photos/purge" && request.method === "POST") {
+        const b=await request.json().catch(()=>null);
+        const r=await purgePhoto(env,b?.source,b?.key);
+        return r.error?apiError(json,r.error,r.status):json({ok:true});
+      }
       if (p === "/api/photos/delete" && request.method === "POST") {
-        const b = await request.json(),
-          d = await photoData(env),
-          name = String(b.fichier || "");
-        if (
-          !/^[a-zA-Z0-9_-]+\.jpg$/.test(name) ||
-          !d.photos.some((x) => x.fichier === name)
-        )
-          return apiError(json, "Photo invalide", 400);
-        // Update the manifest first: a failed manifest write must not delete a referenced file.
-        const ps = d.photos.filter((x) => x.fichier !== name);
-        await savePhotos(env, ps, d.file?.sha, "Retrait de la galerie");
-        try {
-          await v71GalleryDelete(env, "photos", name);
-        } catch (e) {
-          return json({
-            ok: true,
-            photos: ps.map(photoPublic),
-            warning: "Retiré de la galerie ; nettoyage B2 en attente",
-          });
-        }
-        return json({ ok: true, photos: ps.map(photoPublic) });
+        const b=await request.json().catch(()=>null);
+        const r=await archivePhoto(env,"gallery",b?.fichier);
+        if(r.error)return apiError(json,r.error,r.status);
+        return json({ok:true,photos:(await photoData(env)).photos.map(photoPublic),message:"Photo mise à la corbeille pour 30 jours."});
       }
 
       if (p === "/api/papers/upload" && request.method === "POST") {
