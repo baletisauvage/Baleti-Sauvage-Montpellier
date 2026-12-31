@@ -5458,22 +5458,27 @@
       (() => {
         const active = () => Date.now() >= 1798758000000 && Date.now() < 1799362800000;
         if (!active()) return;
-        let timer;
+        const d = document, w = window;
+        let timer, ready = false, started = false;
+        const eligible = () => ready && !started && active() && d.visibilityState === 'visible';
         const later = () => {
           clearTimeout(timer);
+          if (!eligible()) return;
           timer = setTimeout(() => {
-            if (!active() || document.visibilityState !== 'visible' || document.querySelector('#menuScreen.open,.modal.open,#photoLightbox.open')) return;
-            const script = document.createElement('script');
-            script.src = 'voeux-2027.js?v=3';
-            script.async = true;
-            script.fetchPriority = 'low';
-            document.head.append(script);
+            if (!eligible() || d.querySelector('#menuScreen.open,.modal.open,#photoLightbox.open')) return;
+            started = true;
+            const s = d.createElement('script');
+            s.src = 'voeux-2027.js?v=4';
+            s.fetchPriority = 'low';
+            d.head.append(s);
           }, 1200);
         };
-        if (document.readyState === 'complete') later();
-        else window.addEventListener('load', later, {once:true});
-        window.addEventListener('pagehide', () => clearTimeout(timer));
-        window.addEventListener('pageshow', event => { if (event.persisted && active()) later(); });
+        const onReady = () => { if (!ready) { ready = true; later(); } };
+        if (d.readyState === 'complete') onReady();
+        else { w.addEventListener('load', onReady, {once:true}); setTimeout(onReady, 2500); }
+        d.addEventListener('visibilitychange', later);
+        w.addEventListener('pagehide', () => clearTimeout(timer));
+        w.addEventListener('pageshow', e => { if (e.persisted) { started = false; ready = true; later(); } });
       })();
     </script></body
   ></html

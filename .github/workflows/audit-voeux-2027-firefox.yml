@@ -19,3 +19,26 @@ jobs:
           PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64 npx playwright install firefox
       - name: Verify the exact deployed homepage on Firefox
         run: node firefox-voeux-preview.cjs
+  chromium-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          npm install --no-save --ignore-scripts playwright@1.58.2
+          if command -v google-chrome; then
+            echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - run: git show HEAD~3:index.html > /tmp/voeux-before.html
+      - env:
+          RUN_BROWSER_TESTS: '1'
+          RUN_MOBILE_ACCESSIBILITY_TESTS: '1'
+          MOBILE_BASELINE: /tmp/voeux-before.html
+        run: node --test --test-concurrency=2 voeux-2027.test.cjs public-accessibility.test.cjs

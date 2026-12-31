@@ -23,8 +23,7 @@
   document.addEventListener('keydown', cancelLoading, true);
   document.addEventListener('visibilitychange', cancelLoading);
   photo.onerror = detachLoading;
-  photo.onload = async () => {
-    try { await photo.decode(); } catch (_) { /* onload already confirms the image */ }
+  photo.onload = () => {
     detachLoading();
     if (cancelled || !eligible()) return;
 

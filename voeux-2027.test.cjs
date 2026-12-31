@@ -10,19 +10,26 @@ const loader=html.match(/<script>\s*\/\/ Charger les vœux[\s\S]*?<\/script>/)[0
 const start=Date.parse('2027-01-01T00:00:00+01:00'), end=Date.parse('2027-01-08T00:00:00+01:00');
 function simulate(now, {seen=false,sessionSeen=false,visible=true,dialog=false}={}) {
   const inserted=[];
-  vm.runInNewContext(loader,{Date:{now:()=>now},localStorage:{getItem:()=>seen?'1':null},sessionStorage:{getItem:()=>sessionSeen?'1':null},document:{readyState:'complete',visibilityState:visible?'visible':'hidden',querySelector:()=>dialog?{}:null,createElement:()=>({}),head:{append:x=>inserted.push(x)}},setTimeout:f=>f(),clearTimeout:()=>{},window:{addEventListener:()=>{}}});
+  vm.runInNewContext(loader,{Date:{now:()=>now},localStorage:{getItem:()=>seen?'1':null},sessionStorage:{getItem:()=>sessionSeen?'1':null},document:{readyState:'complete',visibilityState:visible?'visible':'hidden',querySelector:()=>dialog?{}:null,addEventListener:()=>{},createElement:()=>({}),head:{append:x=>inserted.push(x)}},setTimeout:f=>f(),clearTimeout:()=>{},window:{addEventListener:()=>{}}});
   return inserted;
 }
 test('Fenêtre exacte en heure de Montpellier, sans chargement hors dates',()=>{
   assert.deepEqual(simulate(start-1),[]);assert.deepEqual(simulate(end),[]);assert.deepEqual(simulate(end+1),[]);
-  assert.equal(simulate(start)[0].src,'voeux-2027.js?v=3');assert.equal(simulate(end-1)[0].src,'voeux-2027.js?v=3');
-  assert.equal(simulate(start,{seen:true})[0].src,'voeux-2027.js?v=3');assert.equal(simulate(start,{sessionSeen:true})[0].src,'voeux-2027.js?v=3');
+  assert.equal(simulate(start)[0].src,'voeux-2027.js?v=4');assert.equal(simulate(end-1)[0].src,'voeux-2027.js?v=4');
+  assert.equal(simulate(start,{seen:true})[0].src,'voeux-2027.js?v=4');assert.equal(simulate(start,{sessionSeen:true})[0].src,'voeux-2027.js?v=4');
   assert.deepEqual(simulate(start,{dialog:true}),[]);assert.deepEqual(simulate(start,{visible:false}),[]);
+});
+test('Onglet ouvert en arrière-plan et chargement lent : reprise au premier affichage',()=>{
+  const inserted=[], events={}, timers=new Map();let seq=0, visible=false;
+  const doc={readyState:'interactive',get visibilityState(){return visible?'visible':'hidden'},querySelector:()=>null,addEventListener:(name,fn)=>{events[name]=fn},createElement:()=>({}),head:{append:x=>inserted.push(x)}};
+  vm.runInNewContext(loader,{Date:{now:()=>start},document:doc,window:{addEventListener:(name,fn)=>{events[name]=fn}},setTimeout:(fn,delay)=>{timers.set(++seq,{fn,delay});return seq},clearTimeout:id=>timers.delete(id)});
+  const run=delay=>{for(const [id,t] of [...timers])if(t.delay===delay){timers.delete(id);t.fn()}};
+  run(2500);assert.deepEqual(inserted,[]);visible=true;events.visibilitychange();run(1200);assert.equal(inserted.length,1);assert.equal(inserted[0].src,'voeux-2027.js?v=4');events.load();events.visibilitychange();run(1200);assert.equal(inserted.length,1);
 });
 test('Charges minimales : photo WebP de moins de 150 Ko et garde inline légère',()=>{
   const image=fs.readFileSync(path.join(__dirname,'assets/voeux-2027.webp'));
   assert.equal(image.subarray(0,4).toString(),'RIFF');assert.equal(image.subarray(8,12).toString(),'WEBP');assert(image.length<150000);
-  assert(zlib.gzipSync(loader).length<600);assert(zlib.gzipSync(code).length<3000);
+  assert(zlib.gzipSync(loader).length<650);assert(zlib.gzipSync(code).length<3000);
   assert(!html.includes('assets/voeux-2027.webp'));assert(!html.match(/<script[^>]+src=[^>]+voeux-2027/));
   assert.match(code,/prefers-reduced-motion:reduce/);assert.match(code,/2027, tout est possible !/);assert.doesNotMatch(code,/voeux-credit|Image satirique générée par IA/);assert.doesNotMatch(code+loader,/localStorage|sessionStorage/);
 });
