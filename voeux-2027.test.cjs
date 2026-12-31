@@ -15,7 +15,7 @@ function simulate(now, {seen=false,sessionSeen=false,visible=true,dialog=false}=
 }
 test('Fenêtre exacte en heure de Montpellier, sans chargement hors dates',()=>{
   assert.deepEqual(simulate(start-1),[]);assert.deepEqual(simulate(end),[]);assert.deepEqual(simulate(end+1),[]);
-  assert.equal(simulate(start)[0].src,'voeux-2027.js');assert.equal(simulate(end-1)[0].src,'voeux-2027.js');
+  assert.equal(simulate(start)[0].src,'voeux-2027.js?v=2');assert.equal(simulate(end-1)[0].src,'voeux-2027.js?v=2');
   assert.deepEqual(simulate(start,{seen:true}),[]);assert.deepEqual(simulate(start,{sessionSeen:true}),[]);
   assert.deepEqual(simulate(start,{dialog:true}),[]);assert.deepEqual(simulate(start,{visible:false}),[]);
 });
@@ -24,7 +24,7 @@ test('Charges minimales : photo WebP de moins de 150 Ko et garde inline légère
   assert.equal(image.subarray(0,4).toString(),'RIFF');assert.equal(image.subarray(8,12).toString(),'WEBP');assert(image.length<150000);
   assert(zlib.gzipSync(loader).length<600);assert(zlib.gzipSync(code).length<3000);
   assert(!html.includes('assets/voeux-2027.webp'));assert(!html.match(/<script[^>]+src=[^>]+voeux-2027/));
-  assert.match(code,/prefers-reduced-motion:reduce/);assert.match(code,/2027, tout est possible !/);
+  assert.match(code,/prefers-reduced-motion:reduce/);assert.match(code,/2027, tout est possible !/);assert.doesNotMatch(code,/voeux-credit|Image satirique générée par IA/);
 });
 test('Navigateur : dates, mobilité, photo entière, mouvement, fermeture, aucun blocage, respect du mouvement réduit', {skip:process.env.RUN_BROWSER_TESTS!=='1',timeout:130000},async()=>{
   const {chromium}=require('playwright');
@@ -59,7 +59,7 @@ test('Navigateur : dates, mobilité, photo entière, mouvement, fermeture, aucun
       const card=page.locator(layer+' figure');assert.equal(await card.evaluate(e=>getComputedStyle(e).animationName),'baleti2027dance');
       // Freeze midway for geometry, verify full image & actual viewable caption.
       await card.evaluate(e=>{const a=e.getAnimations()[0];a.pause();a.currentTime=3800;});
-      assert.equal(await page.locator(layer+' .voeux-message').innerText(),'2027, tout est possible !');
+      assert.equal(await page.locator(layer+' figcaption').innerText(),'2027, tout est possible !');
       const box=await card.boundingBox();assert(box.x>=0&&box.y>=0&&box.x+box.width<=width+1&&box.y+box.height<=(width===1280?800:844)+1);
       assert.equal(await card.locator('img').evaluate(i=>i.naturalWidth),1200);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);

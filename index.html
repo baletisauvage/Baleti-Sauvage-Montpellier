@@ -5463,7 +5463,7 @@
         const later = () => setTimeout(() => {
           if (!active() || document.visibilityState !== 'visible' || document.querySelector('#menuScreen.open,.modal.open,#photoLightbox.open')) return;
           const script = document.createElement('script');
-          script.src = 'voeux-2027.js';
+          script.src = 'voeux-2027.js?v=2';
           script.async = true;
           script.fetchPriority = 'low';
           document.head.append(script);
