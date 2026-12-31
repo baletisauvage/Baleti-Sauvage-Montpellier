@@ -204,7 +204,8 @@ test("Chromium : galeries publiques et administratives, années, lecture et modi
       await mp4.locator("[data-k=dateVideo]").fill(date(2,"16"));
       await mp4.locator("[data-k=titre]").fill("MP4 déplacé");
       await mp4.locator("[data-save]").click();
-      await waitTitles("#list details summary strong",["MP4 déplacé","Vidéo masquée"]);
+      try { await waitTitles("#list details summary strong",["MP4 déplacé","Vidéo masquée"]); }
+      catch(e){ console.log("Video diagnostic",JSON.stringify({titles:await adminTitles(),msg:await page.locator("#msg").textContent(),selected:await page.locator("#videoYears [aria-pressed=true]").textContent(),videos:f.videos(),errors})); throw e; }
       assert.equal(f.videos().find(v=>v.fichier===old).dateVideo,date(2,"16"));
       assert.equal(f.videos().find(v=>v.youtubeId==="BBBBBBBBBBB").titre,"YouTube ancien");
       await pick(year(1),true);

@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -28,3 +28,13 @@ jobs:
         env:
           RUN_BROWSER_TESTS: '1'
         run: node --test --test-concurrency=2 photo-trash.test.cjs published-privacy.test.cjs video-years.test.cjs admin-access.test.cjs
+      - name: Video baseline comparison (read-only fixture)
+        if: failure()
+        env:
+          RUN_BROWSER_TESTS: '1'
+        run: |
+          git worktree add ../audit-baseline 7d901159e62627bf024d6c772b8c0f8dc60d4527
+          cp video-years.test.cjs ../audit-baseline/video-years.test.cjs
+          ln -s "$PWD/node_modules" ../audit-baseline/node_modules
+          cd ../audit-baseline
+          node --test video-years.test.cjs
