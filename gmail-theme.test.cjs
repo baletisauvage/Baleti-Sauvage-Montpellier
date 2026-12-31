@@ -42,8 +42,9 @@ test('Apparence Gmail : accès privé, MIME HTML et texte, fond global et ponctu
       const plain=part(raw,'text/plain').bytes.toString(),rich=part(raw,'text/html').bytes.toString();
       assert.match(plain,/Bonjour <script>alert\(1\)<\/script>/);assert.match(plain,/https:\/\/baletisauvage\.github\.io\/Baleti-Sauvage-Montpellier\//);
       assert.match(rich,/&lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; é/);assert(!rich.includes('<script>'));assert.match(rich,/href="https:\/\/baletisauvage\.github\.io\/Baleti-Sauvage-Montpellier\/"/);
-      assert.match(rich,/background="cid:/);assert.match(rich,/rgba\(15,27,21,0\.6\)/);
-      assert.equal(part(raw,'image/jpeg').bytes.toString('base64'),DEFAULT_BACKGROUND);assert.equal(part(raw,'image/png').bytes.toString('base64'),FAVICON);
+      assert.match(rich,/background="cid:/);assert.match(rich,/rgba\(10,22,16,0\.58\)/);
+      assert.equal(part(raw,'image/jpeg').bytes.toString('base64'),DEFAULT_BACKGROUND);assert.equal(part(raw,'image/png').bytes.toString('base64'),FAVICON);assert.equal(FAVICON,fs.readFileSync('assets/icon-180.png').toString('base64'));
+      assert.match(rich,/width="84%"/);assert.match(rich,/font:17px\/1\.65 Georgia/);assert.match(rich,/width="44" height="44"/);assert.match(rich,/border-radius:50%/);assert.match(rich,/>Balèti Sauvage Montpellier<\/a>/);assert(!rich.includes('background-color:#f7f3e7'));
       for(const type of ['image/jpeg','image/png']){const cid=part(raw,type).headers.match(/Content-ID: <([^>]+)>/)[1];assert(rich.includes('cid:'+cid));}
       assert.equal(part(raw,'application/octet-stream').bytes.toString(),'témoin');
     });
@@ -76,6 +77,29 @@ test('Un seul clic, double clic simultané bloqué et fond par défaut sans ouvr
   vm.runInNewContext(src,ctx);const p=window.baletiSendGmail(button,base);await window.baletiSendGmail(button,base);assert.equal(requests,1);release();await p;assert.match(status.textContent,/Mail envoyé/);
 });
 
+test("Aperçu DOM : mise en page, texte et contraste en mode sans fond",async()=>{
+  const node=props=>({style:{},...props});
+  const details=node({tagName:"DETAILS",open:true}),select=node({value:"default"}),file=node({files:[]}),preview=node({}),message=node({}),footer=node({}),notice=node({}),area=node({value:"Bonjour !",addEventListener(){}}),save=node({}),reset=node({});
+  const nodes={"[data-gmail-appearance]":details,"[data-gmail-theme]":select,"[data-gmail-background]":file,"[data-gmail-preview]":preview,"[data-gmail-preview-text]":message,"[data-gmail-preview-link]":footer,"[data-gmail-theme-status]":notice,"textarea":area,"[data-gmail-save-theme]":save,"[data-gmail-reset-theme]":reset};
+  const panel={querySelector:q=>nodes[q]},button={dataset:{channel:"gmail"},closest:()=>panel},root={querySelectorAll:()=>[button]};
+  const window={};const ctx={window,fetch:async()=>Response.json({ok:true,background:null})};
+  vm.runInNewContext(fs.readFileSync("admin-gmail.js","utf8"),ctx);
+  window.baletiWireReplies(base,root);details.ontoggle();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(preview.style.backgroundImage,/site-bg-light/);
+  assert.equal(preview.style.backgroundColor,"#34463b");
+  assert.equal(message.style.backgroundColor,"rgba(10,22,16,0.58)");
+  assert.equal(message.textContent,"Bonjour !");
+  assert.equal(footer.style.color,"#fff");
+  assert.equal(footer.style.backgroundColor,"rgba(10,22,16,0.65)");
+  select.value="none";select.onchange();
+  assert.equal(preview.style.backgroundImage,"none");
+  assert.equal(preview.style.backgroundColor,"#e9e2d0");
+  assert.equal(message.style.color,"#21392e");
+  assert.equal(footer.style.color,"#21392e");
+  assert.equal(footer.style.backgroundColor,"transparent");
+});
+
 test('Chromium : un clic réel et aperçu facultatif, choix ponctuel et fond habituel', {skip:process.env.RUN_BROWSER_TESTS!== '1'}, async()=>{
   const {chromium}=require('playwright');
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
@@ -91,7 +115,7 @@ test('Chromium : un clic réel et aperçu facultatif, choix ponctuel et fond hab
         return r.fulfill({json:{ok:true,background:stored}});
       }
       if(u.pathname.endsWith('/assets/site-bg-light.webp'))return r.fulfill({contentType:'image/webp',body:fs.readFileSync('assets/site-bg-light.webp')});
-      if(u.pathname.endsWith('/favicon_baleti_light.png'))return r.fulfill({contentType:'image/png',body:fs.readFileSync('favicon_baleti_light.png')});
+      if(u.pathname.endsWith('/assets/icon-180.png'))return r.fulfill({contentType:'image/png',body:fs.readFileSync('assets/icon-180.png')});
       if(u.pathname==='/test-mail')return r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><main id="root"></main>'});
       return r.abort();
     });

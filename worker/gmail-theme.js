@@ -95,15 +95,16 @@ function htmlMessage(message,ids) {
   const bg=message.appearance.background;
   const bgAttr=bg?' background="cid:'+ids.background+'"':'';
   const outer=bg?"background-image:url('cid:"+ids.background+"');background-position:center;background-size:cover;background-repeat:no-repeat;":"";
-  const panel=bg?"background-color:#263b32;background-color:rgba(15,27,21,0.6);color:#fff;":"background-color:#f8f5eb;color:#21392e;";
-  return '<!doctype html><html lang="fr"><body style="margin:0;padding:0;background:#f0ede3;font-family:Arial,sans-serif">'+
+  const panel=bg?"background-color:#263b32;background-color:rgba(10,22,16,0.58);color:#fff;":"background-color:#f8f5eb;color:#21392e;";
+  const footer=bg?"background-color:#263b32;background-color:rgba(10,22,16,0.65);color:#fff;":"background-color:transparent;color:#21392e;";
+  return '<!doctype html><html lang="fr"><body style="margin:0;padding:0;background:#f0ede3;font-family:Georgia,Times New Roman,serif">'+
     '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" style="padding:16px 6px">'+
-    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:640px;width:100%;border-radius:8px;overflow:hidden"><tr>'+ 
-    '<td'+bgAttr+' bgcolor="#d8d1bd" style="'+outer+'padding:24px 12px;text-align:center">'+
-    '<img src="cid:'+ids.favicon+'" width="56" height="56" alt="Balèti Sauvage" style="display:block;margin:0 auto 20px;width:56px;height:56px">'+
-    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td bgcolor="'+(bg?'#263b32':'#f8f5eb')+'" style="'+panel+'border:1px solid #e8dfc9;border-radius:8px;text-align:left;padding:22px;font:16px/1.6 Arial,sans-serif;overflow-wrap:anywhere;word-break:break-word">'+
-    bodyHtml(message.body,message.links)+'</td></tr></table>'+ 
-    '<p style="margin:22px 0 0;background-color:#f7f3e7;padding:8px;color:#21392e;font:13px/1.5 Arial,sans-serif;overflow-wrap:anywhere;word-break:break-word"><a href="'+SITE_URL+'" style="color:#21392e;text-decoration:underline">'+SITE_URL+'</a></p>'+ 
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:640px;width:100%;border-radius:12px;overflow:hidden"><tr>'+
+    '<td'+bgAttr+' bgcolor="'+(bg?'#34463b':'#e9e2d0')+'" style="'+outer+'padding:24px 12px 26px;text-align:center">'+
+    '<img src="cid:'+ids.favicon+'" width="44" height="44" alt="Balèti Sauvage" style="display:block;margin:0 auto 22px;width:44px;height:44px;border-radius:50%">'+
+    '<table role="presentation" align="center" width="84%" cellspacing="0" cellpadding="0" border="0" style="width:84%;max-width:500px;margin:0 auto"><tr><td bgcolor="'+(bg?'#263b32':'#f8f5eb')+'" style="'+panel+'border:1px solid #e8dfc9;border-radius:10px;text-align:left;padding:24px 20px;font:17px/1.65 Georgia,Times New Roman,serif;overflow-wrap:anywhere;word-break:break-word">'+
+    bodyHtml(message.body,message.links)+'</td></tr></table>'+
+    '<p style="margin:22px 0 0;padding:0;text-align:center"><a href="'+SITE_URL+'" style="display:inline-block;'+footer+'border-radius:16px;padding:6px 12px;font:14px/1.5 Georgia,Times New Roman,serif;text-decoration:underline">Balèti Sauvage Montpellier</a></p>'+
     '</td></tr></table></td></tr></table></body></html>';
 }
 export { MAX_BACKGROUND, SITE_URL, gmailTheme, resolveAppearance, htmlMessage };

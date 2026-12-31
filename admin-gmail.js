@@ -42,10 +42,10 @@
               '<label>Choisir une image (facultatif)<input type="file" data-gmail-background accept="image/jpeg,image/png,image/webp" /></label>' +
               '<div class="actions"><button type="button" data-gmail-save-theme>Utiliser comme fond habituel</button><button type="button" data-gmail-reset-theme>Rétablir le fond du site</button></div>' +
               '<small data-gmail-theme-status role="status" aria-live="polite"></small>' +
-              '<div data-gmail-preview style="background-color:#d8d1bd;background-size:cover;background-position:center;border-radius:8px;padding:20px 12px;text-align:center;max-width:640px;margin:10px auto">' +
-              '<img src="' + SITE + 'favicon_baleti_light.png" alt="Balèti Sauvage" loading="lazy" width="56" height="56" style="display:block;margin:0 auto 16px">' +
-              '<div data-gmail-preview-text style="text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #e8dfc9;border-radius:8px;padding:22px;font:16px/1.6 Arial,sans-serif"></div>' +
-              '<p style="background:#f7f3e7;padding:8px;color:#21392e;font:13px/1.5 Arial,sans-serif;overflow-wrap:anywhere"><a href="' + SITE + '" target="_blank" rel="noopener noreferrer" style="color:#21392e">' + SITE + '</a></p></div>' +
+              '<div data-gmail-preview style="box-sizing:border-box;background-color:#34463b;background-size:cover;background-position:center;border-radius:12px;padding:24px 12px 26px;text-align:center;max-width:640px;margin:10px auto">' +
+              '<img src="' + SITE + 'assets/icon-180.png" alt="Balèti Sauvage" loading="lazy" width="44" height="44" style="display:block;width:44px;height:44px;border-radius:50%;margin:0 auto 22px">' +
+              '<div data-gmail-preview-text style="box-sizing:border-box;width:84%;max-width:500px;margin:0 auto;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #e8dfc9;border-radius:10px;padding:24px 20px;font:17px/1.65 Georgia,Times New Roman,serif"></div>' +
+              '<p style="margin:22px 0 0;padding:0;text-align:center"><a data-gmail-preview-link href="' + SITE + '" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:rgba(10,22,16,0.65);border-radius:16px;padding:6px 12px;color:#fff;font:14px/1.5 Georgia,Times New Roman,serif;text-decoration:underline">Balèti Sauvage Montpellier</a></p></div>' +
               '<small>Aperçu indicatif : certaines messageries peuvent masquer les images. Le texte reste lisible.</small></div></details>'
             : "") +
           '<div class="actions">' +
@@ -155,13 +155,15 @@
   function wireAppearance(panel,api) {
     const details=panel?.querySelector("[data-gmail-appearance]");
     if(details?.tagName!=="DETAILS"||appearanceStates.has(panel))return;
-    const select=panel.querySelector("[data-gmail-theme]"),file=panel.querySelector("[data-gmail-background]"),preview=panel.querySelector("[data-gmail-preview]"),text=panel.querySelector("[data-gmail-preview-text]"),notice=panel.querySelector("[data-gmail-theme-status]"),area=panel.querySelector("textarea"),save=panel.querySelector("[data-gmail-save-theme]"),reset=panel.querySelector("[data-gmail-reset-theme]");
+    const select=panel.querySelector("[data-gmail-theme]"),file=panel.querySelector("[data-gmail-background]"),preview=panel.querySelector("[data-gmail-preview]"),text=panel.querySelector("[data-gmail-preview-text]"),footer=panel.querySelector("[data-gmail-preview-link]"),notice=panel.querySelector("[data-gmail-theme-status]"),area=panel.querySelector("textarea"),save=panel.querySelector("[data-gmail-save-theme]"),reset=panel.querySelector("[data-gmail-reset-theme]");
     const state={blob:null,previewUrl:null,pending:false};appearanceStates.set(panel,state);
     function draw(){
       const no=select.value==="none",custom=select.value==="custom";
       const url=no?null:custom?state.previewUrl:(savedPreview||SITE+"assets/site-bg-light.webp");
       preview.style.backgroundImage=url?'url("'+url+'")':"none";
-      text.style.backgroundColor=no?"#f8f5eb":"rgba(15,27,21,0.6)";
+      preview.style.backgroundColor=no?"#e9e2d0":"#34463b";
+      text.style.backgroundColor=no?"#f8f5eb":"rgba(10,22,16,0.58)";
+      footer.style.backgroundColor=no?"transparent":"rgba(10,22,16,0.65)";footer.style.color=no?"#21392e":"#fff";
       text.style.color=no?"#21392e":"#fff";text.textContent=area.value;
       save.disabled=state.pending||!state.blob;reset.disabled=state.pending;
     }
