@@ -66,6 +66,9 @@ async function init(DB) {
     DB.prepare(
       "CREATE TABLE IF NOT EXISTS contact_optin_tokens (token_hash TEXT PRIMARY KEY, email TEXT NOT NULL, prenom TEXT NOT NULL, telephone TEXT NOT NULL DEFAULT '', expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL)",
     ),
+    DB.prepare(
+      "CREATE TABLE IF NOT EXISTS photo_trash (source TEXT NOT NULL CHECK(source IN ('gallery','published')), photo_key TEXT NOT NULL, metadata TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, source_message_id INTEGER, original_name TEXT, b2_file_id TEXT, trashed_at INTEGER NOT NULL, purge_started INTEGER, mutation TEXT NOT NULL, PRIMARY KEY(source,photo_key))",
+    ),
   ]);
 
   await ensureColumns(DB, "contacts", {
@@ -198,7 +201,7 @@ async function messages(DB) {
   return (
     (
       await DB.prepare(
-        "SELECT m.id,m.prenom,m.contact,m.contact_id,m.message,m.date_creation,m.lu,m.treated,m.attachment_file_id,m.attachment_name,m.attachment_type,m.attachment_size,"+CONTACT_TRASH_FLAG+",(SELECT COUNT(*) FROM published_attachments p WHERE p.source_message_id=m.id) AS published_count FROM messages m WHERE m.trashed_at IS NULL ORDER BY m.id DESC LIMIT 200",
+        "SELECT m.id,m.prenom,m.contact,m.contact_id,m.message,m.date_creation,m.lu,m.treated,m.attachment_file_id,m.attachment_name,m.attachment_type,m.attachment_size,"+CONTACT_TRASH_FLAG+",(SELECT COUNT(*) FROM published_attachments p WHERE p.source_message_id=m.id) AS published_count,(SELECT COUNT(*) FROM photo_trash t WHERE t.source='published' AND t.source_message_id=m.id) AS published_photo_trash_count FROM messages m WHERE m.trashed_at IS NULL ORDER BY m.id DESC LIMIT 200",
       ).all()
     ).results || []
   );

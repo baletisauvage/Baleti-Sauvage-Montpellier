@@ -257,6 +257,14 @@
       #photoYears button {
         margin: 0;
       }
+      [hidden]{display:none!important}
+      #photoTrashList{display:grid;gap:8px}
+      .trash-photo{border-top:1px solid #d6cec0;padding:14px 0;overflow-wrap:anywhere;min-width:0}
+      .trash-photo summary{cursor:pointer;line-height:1.55}
+      .trash-photo .actions{gap:8px;flex-wrap:wrap}
+      .trash-photo img{display:block;max-width:100%;max-height:300px;object-fit:contain;margin:12px auto}
+      .trash-photo button,#photoTrashPrev,#photoTrashNext{min-height:44px}
+      @media(max-width:620px){.photo-menu{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}}
       #photoYears button[aria-pressed="true"] {
         background: #17130d;
         color: #f4f0e7;
@@ -284,7 +292,7 @@
           >Ajouter et organiser les photos de la galerie.</p
         ><div class="photo-menu"
           ><button type="button" data-view="add">Ajouter une photo</button
-          ><button type="button" data-view="gallery">Galerie</button></div
+          ><button type="button" data-view="gallery">Galerie</button><button type="button" data-view="trash">Corbeille</button></div
         ></section
       ><section class="card photo-panel" id="panel-add"
         ><h2>Ajouter une photo</h2
@@ -314,14 +322,27 @@
         ><div id="status" class="status"></div></section
       ><section class="card photo-panel" id="panel-gallery"
         ><h2>Galerie</h2
-        ><div id="photoYears" role="group" aria-label="Année des photos"></div
+        ><p id="galleryStatus" role="status" aria-live="polite"></p><div id="photoYears" role="group" aria-label="Année des photos"></div
         ><div id="list" class="gallery">Chargement…</div
-        ><div id="editor" class="editor"></div></section></main
+        ><div id="editor" class="editor"></div></section>
+      <section class="card photo-panel" id="panel-trash" aria-label="Corbeille des photos">
+        <h2>Corbeille</h2>
+        <p>Les photos sont retirées de la galerie et récupérables pendant 30 jours. Une restauration conserve la visibilité précédente, sans remplacer la photo principale.</p>
+        <p id="photoTrashStatus" role="status" aria-live="polite"></p>
+        <div id="photoTrashList"></div>
+        <div class="actions"><button type="button" id="photoTrashPrev" hidden>Précédent</button><button type="button" id="photoTrashNext" hidden>Suivant</button></div>
+      </section></main
     ><script>
       const API = "https://baleti-sauvage.baletisauvage.workers.dev",
         status = document.getElementById("status"),
         list = document.getElementById("list"),
-        editor = document.getElementById("editor");
+        editor = document.getElementById("editor"),
+        galleryStatus=document.getElementById("galleryStatus"),
+        trashList=document.getElementById("photoTrashList"),
+        trashStatus=document.getElementById("photoTrashStatus"),
+        trashPrev=document.getElementById("photoTrashPrev"),
+        trashNext=document.getElementById("photoTrashNext");
+      let trashActive=false,trashPage=1,trashSeq=0,trashBusy=false;
       let photos = [],
         selected = -1;
       const esc = window.baletiEscape;
@@ -333,10 +354,14 @@
           );
         document
           .querySelectorAll("[data-view]")
-          .forEach((x) =>
-            x.classList.toggle("active", x.dataset.view === name),
-          );
+          .forEach((x) => {
+            const on=x.dataset.view===name;
+            x.classList.toggle("active",on);x.setAttribute("aria-pressed",String(on));
+          });
         history.replaceState(null, "", "?view=" + name);
+        trashActive=name==="trash";
+        if(trashActive)loadPhotoTrash();
+        else{trashSeq++;trashList.replaceChildren();}
       }
       document
         .querySelectorAll("[data-view]")
@@ -434,7 +459,7 @@
       function openEditor(i) {
         selected = i;
         const p = photos[i];
-        editor.innerHTML = `<div class="editor-preview"><img src="${esc(photoUrl(p.url))}" alt="${esc(p.titre || "Photo enregistrée")}"></div><div class="editor-fields"><button type="button" class="close-editor" id="closeEditor">← Fermer</button><h2>Modifier la photo</h2><label>Titre / légende<input maxlength="100" data-k="titre" value="${esc(p.titre)}"></label><label>Date<input type="date" data-k="datePhoto" value="${esc(p.datePhoto)}"></label><label>Crédit<input maxlength="120" data-k="credit" value="${esc(p.credit)}"></label><label>Lien<input type="url" data-k="lien" value="${esc(p.lien)}"></label><label>Texte du lien<input maxlength="80" data-k="texteLien" value="${esc(p.texteLien)}"></label><div class="checks"><label><input type="checkbox" data-k="visible" ${p.visible ? "checked" : ""}> Visible</label><label><input type="checkbox" data-k="principale" ${p.principale ? "checked" : ""}> Principale</label></div><div class="actions"><a id="downloadPhoto" href="${esc(p.url)}" download="${esc(p.fichier || "photo.jpg")}">Télécharger</a><button id="savePhoto">Enregistrer</button><button class="delete" id="deletePhoto">Supprimer</button></div></div>`;
+        editor.innerHTML = `<div class="editor-preview"><img src="${esc(photoUrl(p.url))}" alt="${esc(p.titre || "Photo enregistrée")}"></div><div class="editor-fields"><button type="button" class="close-editor" id="closeEditor">← Fermer</button><h2>Modifier la photo</h2><label>Titre / légende<input maxlength="100" data-k="titre" value="${esc(p.titre)}"></label><label>Date<input type="date" data-k="datePhoto" value="${esc(p.datePhoto)}"></label><label>Crédit<input maxlength="120" data-k="credit" value="${esc(p.credit)}"></label><label>Lien<input type="url" data-k="lien" value="${esc(p.lien)}"></label><label>Texte du lien<input maxlength="80" data-k="texteLien" value="${esc(p.texteLien)}"></label><div class="checks"><label><input type="checkbox" data-k="visible" ${p.visible ? "checked" : ""}> Visible</label><label><input type="checkbox" data-k="principale" ${p.principale ? "checked" : ""}> Principale</label></div><div class="actions"><a id="downloadPhoto" href="${esc(p.url)}" download="${esc(p.fichier || "photo.jpg")}">Télécharger</a><button id="savePhoto">Enregistrer</button><button class="delete" id="deletePhoto">Mettre à la corbeille</button></div></div>`;
         editor.classList.add("active");
         document.getElementById("closeEditor").onclick = closeEditor;
         document.getElementById("savePhoto").onclick = () => save(i);
@@ -510,29 +535,66 @@
           });
           photos = d.photos || [];
           render();
-          status.textContent = "Photo modifiée.";
+          galleryStatus.textContent = "Photo modifiée.";
         } catch (e) {
           status.textContent = "Erreur : " + e.message;
         }
       }
+      const trashPost=(path,body)=>req(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
       async function del(i) {
         const p = photos[i];
-        if (!(await baletiConfirm("Supprimer cette photo ?"))) return;
+        if (!(await baletiConfirm("Mettre cette photo à la corbeille ? Elle sera retirée de la galerie et récupérable pendant 30 jours."))) return;
         try {
-          const d = await req("/api/photos/delete", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ fichier: p.fichier }),
-          });
-          photos = d.photos || [];
-          render();
-          status.textContent = "Photo supprimée.";
+          await trashPost("/api/photos/trash",{source:"gallery",key:p.fichier});
+          await load();
+          galleryStatus.textContent = "Photo placée à la corbeille.";
+          if(trashActive)await loadPhotoTrash();
         } catch (e) {
-          status.textContent = "Erreur : " + e.message;
+          galleryStatus.textContent = "Erreur : " + e.message;
         }
       }
+      const trashDate=seconds=>new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",dateStyle:"medium",timeStyle:"short"}).format(new Date(seconds*1000));
+      async function loadPhotoTrash(page=1,notice=""){
+        const seq=++trashSeq;trashStatus.textContent="Chargement…";trashList.replaceChildren();trashPrev.hidden=trashNext.hidden=true;
+        try{
+          const j=await req("/api/photos/trash?page="+page);
+          if(seq!==trashSeq||!trashActive)return;
+          if(!j.items.length&&page>1)return loadPhotoTrash(page-1,notice);
+          trashPage=page;
+          trashStatus.textContent=(notice?notice+" — ":"")+(j.total?j.total+" photo(s) dans la corbeille.":"La corbeille est vide.");
+          trashPrev.hidden=page===1;trashNext.hidden=page*j.limit>=j.total;
+          for(const p of j.items){
+            const d=document.createElement("details");d.className="trash-photo";
+            const pending=p.purge_started!=null||p.trashed_at+j.retention<=j.serverTime;
+            d.innerHTML=`<summary><strong>${esc(p.title)}</strong> · ${p.source==="gallery"?"Galerie":"Photo publiée depuis un message"}<br><small>${pending?"Suppression définitive en attente":"Récupérable jusqu’au "+esc(trashDate(p.trashed_at+j.retention))}</small></summary><p>${esc(p.date||"Date non renseignée")}${p.credit?" · "+esc(p.credit):""}</p><div class="trash-preview"></div><div class="actions">${p.preview&&!pending?'<button type="button" data-photo-preview>Aperçu</button>':""}${pending?"":'<button type="button" data-photo-restore>Restaurer</button>'}<button type="button" class="delete" data-photo-purge>Supprimer définitivement</button></div>`;
+            const preview=d.querySelector("[data-photo-preview]");
+            if(preview)preview.onclick=()=>{
+              const box=d.querySelector(".trash-preview");
+              if(box.children.length){box.replaceChildren();preview.textContent="Aperçu";return;}
+              const im=document.createElement("img");im.alt=p.title||"Photo archivée";im.crossOrigin="use-credentials";
+              im.onerror=()=>{box.textContent="Aperçu indisponible.";preview.textContent="Aperçu";};
+              im.src=API+"/api/photos/trash/file?source="+encodeURIComponent(p.source)+"&key="+encodeURIComponent(p.key);
+              box.replaceChildren(im);preview.textContent="Masquer l’aperçu";
+            };
+            for(const button of d.querySelectorAll("[data-photo-restore],[data-photo-purge]"))button.onclick=async()=>{
+              if(trashBusy)return;
+              const purge=button.hasAttribute("data-photo-purge");trashBusy=true;
+              try{
+                if(purge&&!(await baletiConfirm("Supprimer définitivement cette photo de la corbeille ? Sa copie B2 ne sera plus récupérable. Les originaux indépendants restent conservés.")))return;
+                button.disabled=true;
+                await trashPost(purge?"/api/photos/purge":"/api/photos/restore",{source:p.source,key:p.key});
+                await Promise.all([load(),window.__refreshPublishedPhotos?.()]);
+                if(trashActive)await loadPhotoTrash(trashPage,purge?"Photo supprimée définitivement.":"Photo restaurée.");
+              }catch(e){if(trashActive)await loadPhotoTrash(trashPage,"Erreur : "+e.message);}
+              finally{trashBusy=false;button.disabled=false;}
+            };
+            trashList.append(d);
+          }
+        }catch(e){if(seq===trashSeq)trashStatus.textContent="Erreur : "+e.message;}
+      }
+      trashPrev.onclick=()=>loadPhotoTrash(trashPage-1);trashNext.onclick=()=>loadPhotoTrash(trashPage+1);
       const initial = new URLSearchParams(location.search).get("view");
-      view(initial === "gallery" ? "gallery" : "add");
+      view(initial === "gallery"||initial==="trash" ? initial : "add");
       load();</script
     ><script>
       /* Les publications des messages sont des vignettes ordinaires de la galerie. */
@@ -637,7 +699,7 @@
             esc(url) +
             '" alt="' +
             esc(item.title || "Photo") +
-            '"></div><div class="editor-fields"><button type="button" class="close-editor">Fermer</button><h2>Modifier la photo</h2><form id="published-edit-form"><label>Titre<input name="title" maxlength="120" required></label><label>Date<input name="date_media" type="date"></label><label>Crédit<input name="credit" maxlength="160"></label><div class="checks"><label><input name="visible" type="checkbox"> Visible</label><label><input name="principale" type="checkbox"> Photo principale</label></div><div class="actions"><a href="#" class="published-download">Télécharger</a><button type="submit">Enregistrer</button><button type="button" class="delete">Supprimer</button></div></form></div>';
+            '"></div><div class="editor-fields"><button type="button" class="close-editor">Fermer</button><h2>Modifier la photo</h2><form id="published-edit-form"><label>Titre<input name="title" maxlength="120" required></label><label>Date<input name="date_media" type="date"></label><label>Crédit<input name="credit" maxlength="160"></label><div class="checks"><label><input name="visible" type="checkbox"> Visible</label><label><input name="principale" type="checkbox"> Photo principale</label></div><div class="actions"><a href="#" class="published-download">Télécharger</a><button type="submit">Enregistrer</button><button type="button" class="delete">Mettre à la corbeille</button></div></form></div>';
           const form = editor.querySelector("form");
           form.elements.title.value = item.title || item.original_name || "";
           form.elements.date_media.value = item.date_media || "";
@@ -680,24 +742,27 @@
           };
           form.querySelector(".delete").onclick = async () => {
             if (
-              !(await baletiConfirm("Supprimer définitivement cette photo ?"))
+              !(await baletiConfirm("Mettre cette photo à la corbeille ? Elle sera retirée de la galerie et récupérable pendant 30 jours."))
             )
               return;
             try {
-              await call("/api/published/delete", {
+              await call("/api/photos/trash", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ id: item.id }),
+                body: JSON.stringify({ source:"published",key:item.id }),
               });
               editor.classList.remove("active");
               editor.replaceChildren();
               await refresh();
+              galleryStatus.textContent="Photo placée à la corbeille.";
+              if(trashActive)await loadPhotoTrash();
             } catch (err) {
               alert(err.message);
             }
           };
           editor.scrollIntoView({ behavior: "smooth", block: "nearest" });
         }
+        window.__refreshPublishedPhotos=refresh;
         refresh();
       })();</script
     ><nav class="ba-bottom" aria-label="Navigation administrative" hidden

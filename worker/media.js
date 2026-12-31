@@ -202,6 +202,10 @@ async function cleanupGithubQueue(env, max = 20) {
       const manifest =
         row.kind === "photo" ? await photoData(env) : await paperData(env);
       const filename = row.path.split("/").pop();
+      if(row.kind==="photo"&&await env.DB.prepare("SELECT photo_key FROM photo_trash WHERE source='gallery' AND photo_key=?").bind(filename).first()){
+        results.push({path:row.path,status:"referenced"});
+        continue;
+      }
       const entries = row.kind === "photo" ? manifest.photos : manifest.papers;
       if (entries.some((x) => x.fichier === filename)) {
         results.push({ path: row.path, status: "referenced" });
