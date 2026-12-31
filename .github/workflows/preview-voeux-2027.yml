@@ -1,0 +1,33 @@
+name: Aperçu vidéo des vœux (isolé)
+on:
+  push:
+    branches: [preview/voeux-2027-20261231]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          npm install --no-save --ignore-scripts playwright@1.58.2
+          if command -v google-chrome; then
+            echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - run: node preview-voeux.cjs
+      - run: |
+          ffmpeg -hide_banner -loglevel error -y -framerate 10 -i preview-frames/%03d.png -c:v libx264 -pix_fmt yuv420p -crf 26 -movflags +faststart apercu-voeux-2027.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 apercu-voeux-2027.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apercu-voeux-2027
+          path: |
+            apercu-voeux-2027.mp4
+            apercu-voeux-2027.png
+          retention-days: 7
