@@ -206,12 +206,42 @@
       .contact button {
         min-height: 44px;
       }</style
-    ><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
+    ><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"><style>
+      .contacts-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+      .contacts-head .ba-page-title{margin:0}.head-actions{display:flex;gap:8px;flex-wrap:wrap}
+      .head-actions button,.contact-mail-tools button,.contact-detail button{border-radius:5px;font-weight:600;letter-spacing:0;text-transform:none}
+      #contactNew{background:#24543f;color:white;border-color:#24543f}
+      #contactNewMessage{background:transparent;color:#24543f;border-color:#24543f}
+      #contactsMain{border-top:0;padding:0}.contacts-controls{padding:18px 0 10px;border-bottom:1px solid #d6cec0}
+      #search{margin:0;padding:11px 12px;border:1px solid #b9b1a3;background:#fffdf7;border-radius:5px;flex:1;min-width:0}
+      .search-sort{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.search-sort select{padding:10px;background:#fffdf7;border:1px solid #b9b1a3;border-radius:5px;color:#17130d}
+      .filters{gap:6px;margin:12px 0 10px}.filters button{font-weight:600;border:1px solid #b9b1a3;border-radius:5px;padding:8px 10px}
+      .filters button.active{background:#24543f;color:#fff;border-color:#24543f}
+      .contact-mail-tools{margin:8px 0 0;min-height:44px}.contact-mail-tools label{display:flex;align-items:center;gap:6px;font-size:13px}
+      #status{margin:0;padding:9px 0;border:0;color:#24543f;font-size:14px;overflow-wrap:anywhere}#status:empty{display:none}
+      #contactListSection{border:0;padding:8px 0}#list{border:1px solid #d6cec0;border-radius:7px;overflow:hidden;background:#fffdf8}
+      .contact,.contact.mail-selectable{display:grid;grid-template-columns:30px minmax(0,1fr);padding:0 12px;border-top:1px solid #e0d9ce;gap:6px}
+      .contact:first-child{border-top:0}.contact:not(.mail-selectable)>details{grid-column:2}
+      .contact summary{min-height:66px;padding:8px 0;gap:10px;justify-content:flex-start}.contact-mail-check{min-height:66px}
+      .contact-avatar{width:36px;height:36px;background:#e4e9dc;color:#24543f}
+      .contact-summary{gap:3px}.name{font:600 16px/1.3 Arial,sans-serif}.contact-coord{font:13px/1.35 Arial,sans-serif;color:#62594c;overflow-wrap:anywhere}
+      .contact-state{padding:4px 8px;border-radius:12px;background:#eee9df;white-space:nowrap;font-size:12px}.contact-state.is-active{background:#dcebdd;color:#24543f}.contact-state.is-pending{background:#f9edd4;color:#805100}
+      .contact-detail{border-top:1px solid #e0d9ce}.contact-detail .actions{margin:10px 0}.contact-detail .edit-action{color:#24543f;border-color:#24543f;background:white}
+      .contact-detail .contact-extra{margin:10px 0 4px}.contact-detail .contact-extra>summary{min-height:42px;font-size:14px;justify-content:flex-start}
+      #contactEditor{width:min(520px,94vw);max-height:90vh;overflow:auto;background:#fffdf7;color:#17130d;border:1px solid #b9b1a3;border-radius:10px;padding:20px;box-shadow:0 12px 40px #0004}
+      #contactEditor::backdrop{background:#17130d66}#contactEditor h2{margin:0 0 14px;font:26px Georgia,serif}
+      #contactEditor label{display:grid;gap:5px;font-size:14px;margin:10px 0}#contactEditor input{width:100%;padding:10px;border:1px solid #b9b1a3;border-radius:5px;background:white;font-size:16px}
+      #contactEditor .editor-names{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+      #contactEditor .editor-note{font-size:13px;line-height:1.45;color:#62594c}#contactEditor [role="alert"]{color:#9b2118;font-size:14px}
+      #contactEditor .editor-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}#contactEditor button{min-height:44px;border-radius:5px}
+      #contactEditor button[type="submit"]{background:#24543f;color:white;border-color:#24543f}
+      @media(max-width:620px){.contacts-head{gap:10px}.head-actions{width:100%}.head-actions button{flex:1}.search-sort{display:grid;grid-template-columns:1fr}.contact,.contact.mail-selectable{padding:0 7px;gap:3px;grid-template-columns:26px minmax(0,1fr)}.contact summary{gap:6px;flex-wrap:wrap}.contact-avatar{width:30px;height:30px}.contact-state{font-size:11px;padding:3px 6px}.contact-summary{min-width:95px}.contact-coord{font-size:12px}}
+    </style></head
   ><body
     ><main class="wrap"
       ><a class="ba-page-back" href="admin.html">← ADMINISTRATION</a
-      ><section class="card"
-        ><h1 class="ba-page-title"
+      ><section id="contactsMain" class="card"
+        ><div class="contacts-head"><h1 class="ba-page-title"
           ><svg
             aria-hidden="true"
             viewBox="0 0 24 24"
@@ -226,20 +256,13 @@
               d="M3 20v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"
             /></svg
           ><span>Contacts</span></h1
-        ><p class="ba-page-desc">Gérer les inscriptions et la correspondance.</p
-        ><p class="stats" id="stats">Chargement…</p
-        ><input
-          id="search"
-          type="search"
-          placeholder="Rechercher prénom, e-mail ou téléphone" /><div
-          class="filters"
-          ><button data-filter="pending" class="active">À VALIDER</button
-          ><button data-filter="active">ACTIFS</button
-          ><button data-filter="all">TOUS</button
-          ><button data-filter="messages">ISSUS DES MESSAGES</button
-          ><button data-filter="noconsent">NON ACTIFS</button></div
-        ><div class="contact-mail-tools"><button type="button" id="contactNewMessage">＋ Nouveau message</button><label><input type="checkbox" id="contactSelectAll"> Sélectionner les contacts affichés avec e-mail</label><span id="contactMailCount"></span><button type="button" id="contactBulkMail" hidden>Message groupé</button></div><div id="status" class="status"></div></section
-      ><section class="card"><div id="list"></div></section></main
+        ><div class="head-actions"><button type="button" id="contactNew">＋ Nouveau contact</button><button type="button" id="contactNewMessage">✉ Nouveau message</button></div></div>
+        <div class="contacts-controls"><div class="search-sort"><input id="search" type="search" aria-label="Rechercher un contact" placeholder="Rechercher un nom, e-mail ou téléphone"><select id="contactSort" aria-label="Trier les contacts"><option value="name">Prénom A → Z</option><option value="last">Nom A → Z</option><option value="recent">Plus récents</option></select></div>
+        <div class="filters"><button data-filter="all" class="active" aria-pressed="true">Tous</button><button data-filter="pending" aria-pressed="false">À valider</button><button data-filter="active" aria-pressed="false">Actifs</button><button data-filter="noconsent" aria-pressed="false">Non actifs</button><button data-filter="messages" aria-pressed="false">Issus des messages</button></div>
+        <div class="contact-mail-tools"><label><input type="checkbox" id="contactSelectAll"> Tout sélectionner (e-mails)</label><span id="contactMailCount"></span><button type="button" id="contactBulkMail" hidden>Message groupé</button></div></div>
+        <div id="status" role="status"></div><p class="stats" id="stats">Chargement…</p></section>
+      <section id="contactListSection" class="card"><div id="list"></div></section></main>
+      <dialog id="contactEditor" aria-labelledby="contactEditorTitle"><form id="contactForm"><h2 id="contactEditorTitle">Nouveau contact</h2><div class="editor-names"><label>Prénom<input name="prenom" maxlength="60" autocomplete="given-name"></label><label>Nom (facultatif)<input name="nom" maxlength="80" autocomplete="family-name"></label></div><label>Adresse e-mail<input name="email" type="email" maxlength="254" autocomplete="email"></label><label>Téléphone / WhatsApp<input name="telephone" type="tel" maxlength="40" autocomplete="tel"></label><p class="editor-note" id="contactEditorNote"></p><p id="contactEditorError" role="alert"></p><div class="editor-actions"><button type="button" id="contactEditorCancel">Annuler</button><button type="submit">Enregistrer</button></div></form></dialog
     ><script>
       const API = "https://baleti-sauvage.baletisauvage.workers.dev",
         L = document.getElementById("list"),
@@ -248,8 +271,8 @@
       let contacts = [],
         messages = [],
         people = [],
-        filter = "pending",
-        query = "";
+        filter = "all",
+        query = "", sort = "name";
       const contactSelected=new Map();let mailRows=[];
       function updateContactMail(){const select=document.getElementById("contactSelectAll"),button=document.getElementById("contactBulkMail"),count=document.getElementById("contactMailCount");const n=contactSelected.size;select.checked=mailRows.length>0&&n===mailRows.length;select.indeterminate=n>0&&n<mailRows.length;select.disabled=!mailRows.length;count.textContent=n?n+" sélectionné(s)":"";button.hidden=n<1;button.textContent=n>1?"Message groupé ("+n+")":"Écrire au contact";}
       function contactMailDirectory(){return people.flatMap(p=>p.emails.map(email=>({email,name:p.prenom})));}
@@ -301,7 +324,7 @@
             if (other && other !== g) {
               other.contacts.push(...g.contacts);
               other.messages.push(...g.messages);
-              for (const x of g.keys) other.keys.add(x);
+              for (const x of g.keys){other.keys.add(x);map.set(x,other);}
               groups = groups.filter((z) => z !== g);
               g = other;
             }
@@ -317,6 +340,8 @@
           bind(g, ks);
         }
         for (const m of messages) {
+          const linked=m.contact_id?groups.find(g=>g.contacts.some(c=>Number(c.id)===Number(m.contact_id))):null;
+          if(linked){linked.messages.push(m);continue;}
           let ks = keys(m.contact),
             g = groupFor(ks);
           g.messages.push(m);
@@ -333,7 +358,7 @@
               ...new Set(
                 [
                   ...cs.map((x) => emailKey(x.email)),
-                  ...g.messages.map((x) => emailKey(x.contact)),
+                  ...(!cs.length?g.messages.map((x) => emailKey(x.contact)):[]),
                 ].filter(Boolean),
               ),
             ],
@@ -341,7 +366,7 @@
               ...new Set(
                 [
                   ...cs.map((x) => phoneKey(x.telephone)),
-                  ...g.messages.map((x) => phoneKey(x.contact)),
+                  ...(!cs.length?g.messages.map((x) => phoneKey(x.contact)):[]),
                 ].filter(Boolean),
               ),
             ];
@@ -350,58 +375,61 @@
             cs,
             ms: g.messages,
             active,
-            prenom: c?.prenom || m?.prenom || "",
+            prenom: c ? c.prenom||"" : m?.prenom||"",
+             nom: c?.nom || "",
             emails,
             phones,
           };
         });
         draw();
       }
+      const fullName=x=>[x.prenom,x.nom].filter(Boolean).join(" ")||"Sans nom";
+      const fold=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+      const predicates={all:()=>true,pending:x=>x.cs.some(c=>c.approval_status==="pending"),active:x=>x.active,messages:x=>!x.cs.length&&x.ms.length,noconsent:x=>!x.active&&x.cs.length&&!x.cs.some(c=>c.approval_status==="pending")};
+      const filterLabels={all:"Tous",pending:"À valider",active:"Actifs",noconsent:"Non actifs",messages:"Issus des messages"};
+      function chooseFilter(value){filter=value;document.querySelectorAll("[data-filter]").forEach(b=>{const on=b.dataset.filter===value;b.classList.toggle("active",on);b.setAttribute("aria-pressed",String(on));});}
+      const editor=document.getElementById("contactEditor"),form=document.getElementById("contactForm"),editorError=document.getElementById("contactEditorError");
+      let editing=null,saving=false;
+      function openEditor(record=null,seed={}){
+        if(editor.open||saving)return;
+        editing=record;
+        document.getElementById("contactEditorTitle").textContent=record?"Modifier le contact":"Nouveau contact";
+        for(const k of ["prenom","nom","email","telephone"])form.elements[k].value=String((record||seed)[k]??"");
+        document.getElementById("contactEditorNote").textContent=record?"Une modification du prénom ou du nom conserve l’inscription. Si les coordonnées changent, l’inscription est désactivée : aucune autorisation n’est transférée.":"Le contact sera enregistré dans le carnet, sans inscription automatique.";
+        editorError.textContent="";editor.showModal();form.elements.prenom.focus();
+      }
+      document.getElementById("contactNew").onclick=()=>openEditor();
+      document.getElementById("contactEditorCancel").onclick=()=>{if(!saving)editor.close();};
+      editor.addEventListener("cancel",e=>{if(saving)e.preventDefault();});
+      form.onsubmit=async e=>{
+        e.preventDefault();if(saving)return;
+        const body=Object.fromEntries(["prenom","nom","email","telephone"].map(k=>[k,form.elements[k].value.trim()]));
+        if(!body.email&&!body.telephone){editorError.textContent="Indique au moins un e-mail ou un téléphone.";return;}
+        if(editing){body.id=editing.id;body.expected=Object.fromEntries(["prenom","nom","email","telephone","updated_at"].map(k=>[k,String(editing[k]??"")]));}
+        saving=true;editorError.textContent="";const controls=[...form.querySelectorAll("input,button")];controls.forEach(c=>c.disabled=true);
+        try{
+          const j=await post("/api/admin/contacts/save",body);
+          if(!Array.isArray(j.contacts)||!Array.isArray(j.messages))throw Error("Réponse incomplète. Recharge les contacts.");
+          contacts=j.contacts;messages=j.messages;contactSelected.clear();query="";document.getElementById("search").value="";chooseFilter("all");rebuild();
+          S.textContent=j.coordinatesChanged?"Contact modifié. Inscription désactivée pour les nouvelles coordonnées.":editing?"✓ Contact modifié.":"✓ Contact créé sans inscription.";
+          editor.close();
+        }catch(error){editorError.textContent=error.message;}finally{saving=false;controls.forEach(c=>c.disabled=false);}
+      };
       const replyCoords = window.baletiReplyCoords;
       const replyBox = window.baletiReplyBox;
       function draw() {
         const opened = new Set(
           [...L.querySelectorAll("details[open]")].map((d) => d.dataset.key),
         );
-        let active = people.filter((x) => x.active),
-          rows =
-            filter === "pending"
-              ? people.filter((x) =>
-                  x.cs.some((c) => c.approval_status === "pending"),
-                )
-              : filter === "active"
-                ? active
-                : filter === "messages"
-                  ? people.filter((x) => x.ms.length)
-                  : filter === "noconsent"
-                    ? people.filter((x) => !x.active)
-                    : people;
-        if (query)
-          rows = rows.filter((x) =>
-            (x.prenom + " " + x.emails.join(" ") + " " + x.phones.join(" "))
-              .toLowerCase()
-              .includes(query),
-          );
-        rows = rows
-          .slice()
-          .sort((a, b) =>
-            String(a.prenom || "Sans prénom").localeCompare(
-              String(b.prenom || "Sans prénom"),
-              "fr",
-              { sensitivity: "base", ignorePunctuation: true },
-            ),
-          );
-        ST.textContent =
-          contacts.filter((c) => c.approval_status === "pending").length +
-          " demande(s) à valider — " +
-          active.length +
-          " contact(s) actif(s) — " +
-          people.length +
-          " personne(s) regroupée(s) — " +
-          people.filter((x) => !x.cs.length && x.ms.length).length +
-          " issue(s) uniquement des messages";
+        let rows=people.filter(predicates[filter]||predicates.all);
+        if(query)rows=rows.filter(x=>fold([fullName(x),...x.emails,...x.phones].join(" ")).includes(query));
+        const recent=x=>Math.max(0,...x.cs.map(c=>Date.parse(c.created_at)||0),...x.ms.map(m=>Date.parse(m.date_creation)||0));
+        const alpha=(a,b)=>a.localeCompare(b,"fr",{sensitivity:"base"});
+        rows=rows.slice().sort((a,b)=>sort==="recent"?recent(b)-recent(a)||alpha(fullName(a),fullName(b)):sort==="last"?alpha(a.nom||a.prenom,b.nom||b.prenom)||alpha(fullName(a),fullName(b)):alpha(fullName(a),fullName(b)));
+        document.querySelectorAll("[data-filter]").forEach(b=>{const f=b.dataset.filter;b.textContent=filterLabels[f]+" ("+people.filter(predicates[f]).length+")";});
+        ST.textContent=rows.length+" contact"+(rows.length!==1?"s":"")+" affiché"+(rows.length!==1?"s":"");
         mailRows=[...new Map(rows.filter(r=>r.emails[0]).map(r=>[r.emails[0],{email:r.emails[0],name:r.prenom||""}])).values()];
-        for(const email of contactSelected.keys())if(!mailRows.some(r=>r.email===email))contactSelected.delete(email);
+        for(const email of contactSelected.keys()){const r=mailRows.find(r=>r.email===email);if(r)contactSelected.set(email,r);else contactSelected.delete(email);}
         L.innerHTML = rows.length
           ? rows
               .map((x, i) => {
@@ -422,27 +450,13 @@
                   '"' +
                   (opened.has(key) ? " open" : "") +
                   '><summary><span class="contact-avatar" aria-hidden="true">' +
-                  esc((x.prenom || "?").trim().charAt(0).toUpperCase() || "?") +
+                  esc((x.prenom || x.nom || "?").trim().charAt(0).toUpperCase() || "?") +
                   '</span><span class="contact-summary"><span class="name">' +
-                  esc(x.prenom || "Sans prénom") +
-                  '</span><span class="contact-state ' +
-                  (x.active
-                    ? "is-active"
-                    : x.cs.some((c) => c.approval_status === "pending")
-                      ? "is-pending"
-                      : "") +
-                  '">' +
-                  (x.cs.some((c) => c.approval_status === "pending")
-                    ? "À valider"
-                    : x.active
-                      ? "Actif"
-                      : !x.cs.length && x.ms.length
-                        ? "Issu des messages"
-                        : "Inactif") +
-                  '</span></span><span class="contact-channels">' +
-                  (x.emails.length ? "✉ " : "") +
-                  (x.phones.length ? "☎" : "") +
-                  "</span></summary></details></article>"
+                  esc(fullName(x)) +
+                   '</span><span class="contact-coord">'+esc(x.emails[0]||x.phones[0]||"Sans coordonnées")+'</span></span><span class="contact-state '+
+                   (x.cs.some(c=>c.approval_status==="pending")?"is-pending":x.active?"is-active":"")+'">'+
+                   (x.cs.some(c=>c.approval_status==="pending")?"À valider":x.active?"Actif":x.cs.some(c=>c.approval_status==="rejected")?"Refusé":!x.cs.length?"Message":"Inactif")+
+                   "</span></summary></details></article>"
                 );
               })
               .join("")
@@ -455,7 +469,7 @@
               "beforeend",
               contactDetail(rows[Number(node.dataset.row)]),
             );
-            wireContactDetail(node);
+            wireContactDetail(node,rows[Number(node.dataset.row)]);
           };
           node.addEventListener("toggle", fill);
           fill();
@@ -479,8 +493,10 @@
               ? " — contact validé et actif"
               : " — contact inactif") +
           (x.ms.length ? " — " + x.ms.length + " message(s)" : "") +
-          '</div><div class="actions">' +
-          (x.cs.some((c) => c.approval_status === "pending")
+           '</div><div class="actions">' +
+           (x.cs.length?x.cs.map(c=>'<button type="button" class="edit-action" data-edit-contact="'+Number(c.id)+'">Modifier'+(x.cs.length>1?' · '+esc(c.email||c.telephone||c.prenom):' le contact')+'</button>').join(""):'<button type="button" class="edit-action" data-create-contact>Créer une fiche</button>')+
+           (x.emails[0]?'<button type="button" class="edit-action" data-write-contact>Écrire</button>':'')+
+           (x.cs.some((c) => c.approval_status === "pending")
             ? '<button data-approve="' +
               x.cs.find((c) => c.approval_status === "pending").id +
               '">VALIDER</button><button class="danger" data-reject="' +
@@ -495,16 +511,19 @@
               x.c.id +
               '">SUPPRIMER LE CONTACT</button>'
             : "") +
-          "</div>" +
-          replyBox(
+           '</div><details class="contact-extra"><summary>Options de correspondance</summary>' +
+           replyBox(
             x.prenom,
             x.emails[0] || "",
             replyCoords(x.phones[0]).phone,
           ) +
-          "</div>"
+          "</details></div>"
         );
       }
-      function wireContactDetail(root) {
+      function wireContactDetail(root,x) {
+         root.querySelectorAll("[data-edit-contact]").forEach(b=>b.onclick=()=>openEditor(x.cs.find(c=>Number(c.id)===Number(b.dataset.editContact))));
+         const create=root.querySelector("[data-create-contact]");if(create)create.onclick=()=>openEditor(null,{prenom:x.prenom,nom:x.nom,email:x.emails[0]||"",telephone:x.phones[0]||""});
+         const write=root.querySelector("[data-write-contact]");if(write)write.onclick=()=>window.baletiOpenComposer(API,[{email:x.emails[0],name:x.prenom}],()=>{},contactMailDirectory());
         window.baletiWireReplies(API, root);
         root.querySelectorAll("[data-approve]").forEach(
           (b) =>
@@ -577,27 +596,18 @@
         );
       }
       document.getElementById("search").oninput = (e) => {
-        query = e.target.value.trim().toLowerCase();
+        query = fold(e.target.value.trim());
         draw();
       };
-      document.querySelectorAll("[data-filter]").forEach(
-        (b) =>
-          (b.onclick = () => {
-            filter = b.dataset.filter;
-            document
-              .querySelectorAll("[data-filter]")
-              .forEach((x) => x.classList.toggle("active", x === b));
-            draw();
-          }),
-      );
+      document.querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{contactSelected.clear();chooseFilter(b.dataset.filter);draw();});
+      document.getElementById("contactSort").onchange=e=>{sort=e.target.value;draw();};
       (async () => {
         try {
           let j = await call("/api/admin?fields=contacts,messages");
           contacts = Array.isArray(j.contacts) ? j.contacts : [];
           messages = Array.isArray(j.messages) ? j.messages : [];
           rebuild();
-          S.textContent =
-            "Contacts et adresses des messages comparés et regroupés.";
+          S.textContent = "";
         } catch (e) {
           S.textContent = "× " + e.message;
         }

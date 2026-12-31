@@ -3,7 +3,7 @@ import { gmailTheme } from "./worker/gmail-theme.js";
 import { gmailHistory } from "./worker/gmail-history.js";
 import { uploadLinkedFile, downloadLinkedFile, cleanupLinkedFiles, fileError } from "./worker/gmail-files.js";
 import { forumRoute, purgeForum, FORUM_PURGE_CRON } from "./worker/forum.js";
-import { contacts, contactPayload, attachmentAllowed, publicRateLimited, validFileSignature } from "./worker/contacts.js";
+import { contacts, contactPayload, saveAdminContact, attachmentAllowed, publicRateLimited, validFileSignature } from "./worker/contacts.js";
 import { boundedGalleryVideo, boundedAdminForm, uploadPhoto, uploadPaper } from "./worker/uploads.js";
 import { cleanPhoto, photoPublic, photoData, savePhotos, youtubeId, cleanVideo, videoData, saveVideos, chronologicalMedia, cleanPaper, paperPublic, paperData, savePapers, cleanupGithubQueue } from "./worker/media.js";
 import { arrayData, saveArray } from "./worker/github.js";
@@ -449,6 +449,12 @@ var worker_default = {
           )
             .bind(c.prenom, c.email, c.telephone)
             .run();
+        else
+          // An inactive address-book entry may ask to subscribe explicitly.
+          // Never reactivate, override a refusal, or transfer consent to
+          // another coordinate: require the exact matching pair and review.
+          await env.DB.prepare("UPDATE contacts SET consent=1,approval_status='pending',updated_at=CURRENT_TIMESTAMP WHERE id=? AND active=0 AND consent=0 AND approval_status='approved' AND lower(trim(email))=? AND telephone=?")
+            .bind(exists.id,c.email,c.telephone).run();
         return json({
           ok: true,
           message:
@@ -1314,6 +1320,12 @@ var worker_default = {
           .bind(b.treated ? 1 : 0, id)
           .run();
         return json({ ok: true, messages: await messages(env.DB) });
+      }
+      if (p === "/api/admin/contacts/save" && request.method === "POST") {
+        const b=await request.json().catch(()=>null);
+        const result=await saveAdminContact(env.DB,b,validRecipient);
+        if(result.error)return apiError(json,result.error,result.status);
+        return json({ok:true,coordinatesChanged:!!result.coordinatesChanged,contacts:await contacts(env.DB),messages:await messages(env.DB)});
       }
       if (p === "/api/contacts/approve" && request.method === "POST") {
         const b = await request.json(),

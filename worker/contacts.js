@@ -4,7 +4,7 @@ async function contacts(DB) {
   return (
     (
       await DB.prepare(
-        "SELECT id,prenom,email,telephone,active,approval_status,created_at,updated_at FROM contacts ORDER BY id DESC LIMIT 2000",
+        "SELECT id,prenom,nom,email,telephone,active,approval_status,created_at,updated_at FROM contacts ORDER BY id DESC LIMIT 2000",
       ).all()
     ).results || []
   );
@@ -25,6 +25,54 @@ function contactPayload(b) {
   )
     return null;
   return { prenom, email, telephone };
+}
+// Compare normalized French telephone numbers, including earlier formats.
+function phoneSQL(column) {
+  const clean = "replace(replace(replace(replace(replace(trim("+column+"),' ',''),'.',''),'-',''),'(',''),')','')";
+  return "(CASE WHEN substr("+clean+",1,3)='+33' THEN '0'||substr("+clean+",4) WHEN substr("+clean+",1,4)='0033' THEN '0'||substr("+clean+",5) ELSE "+clean+" END)";
+}
+function matchCoordinates(emailColumn,phoneColumn){
+  return "((?<>'' AND lower(trim("+emailColumn+"))=?) OR (?<>'' AND "+phoneSQL(phoneColumn)+"=?))";
+}
+function coordinateArgs(email,phone){return [email,email,phone,phone];}
+async function saveAdminContact(DB,b,validRecipient){
+  const fail=(status,error)=>({status,error});
+  if(!b||typeof b!=="object"||Array.isArray(b))return fail(400,"Contact invalide.");
+  for(const [field,max] of [["prenom",60],["nom",80],["email",254],["telephone",40]]){
+    if(typeof b[field]!=="string"||b[field].length>max||/[\r\n\x00-\x1f\x7f]/.test(b[field]))return fail(400,"Champ invalide : "+field+".");
+  }
+  const prenom=b.prenom.trim(),nom=b.nom.trim(),email=b.email.trim().toLowerCase(),telephone=normalizePhone(b.telephone.trim().replace(/^0033/,"+33"));
+  if((email&&!validRecipient(email))||(b.telephone.trim()&&!telephone)||(!email&&!telephone))return fail(400,"Indique une adresse e-mail ou un téléphone français valide.");
+  const match=matchCoordinates("email","telephone"),args=coordinateArgs(email,telephone);
+  if(b.id===undefined){
+    const r=await DB.prepare("INSERT INTO contacts(prenom,nom,email,telephone,consent,active,approval_status) SELECT ?,?,?,?,0,0,'approved' WHERE NOT EXISTS(SELECT 1 FROM contacts WHERE "+match+")").bind(prenom,nom,email,telephone,...args).run();
+    return r.meta.changes?{status:200}:{status:409,error:"Cette adresse ou ce téléphone appartient déjà à une fiche."};
+  }
+  const id=b.id;
+  if(!Number.isSafeInteger(id)||id<1||!b.expected||typeof b.expected!=="object")return fail(400,"Identifiant ou version invalide.");
+  const old=await DB.prepare("SELECT id,prenom,nom,email,telephone,active,consent,approval_status,updated_at FROM contacts WHERE id=?").bind(id).first();
+  if(!old)return fail(404,"Contact introuvable.");
+  for(const k of ["prenom","nom","email","telephone","updated_at"])if(String(old[k]??"")!==b.expected[k])return fail(409,"La fiche a changé. Recharge les contacts.");
+  const oldEmail=String(old.email||"").trim().toLowerCase(),oldPhone=normalizePhone(String(old.telephone||"").replace(/^0033/,"+33"));
+  const changed=oldEmail!==email||oldPhone!==telephone;
+  // A name correction preserves the existing subscription. Changed coordinates
+  // are not proof that the new address/number has consented.
+  const active=changed?0:old.active,consent=changed?0:old.consent,approval=changed?(old.approval_status==="rejected"?"rejected":"approved"):old.approval_status;
+  const guard="id=? AND prenom IS ? AND nom IS ? AND email IS ? AND telephone IS ? AND updated_at IS ? AND active IS ? AND consent IS ? AND approval_status IS ? AND NOT EXISTS(SELECT 1 FROM contacts AS other WHERE other.id<>? AND "+matchCoordinates("other.email","other.telephone")+")";
+  const guardArgs=[id,old.prenom,old.nom,old.email,old.telephone,old.updated_at,old.active,old.consent,old.approval_status,id,...args];
+  const qs=[];
+  if(changed&&(oldEmail||oldPhone)){
+    // Attach original messages only when the old coordinate identifies this
+    // contact unambiguously. Never alter the original sender or message text.
+    const original=matchCoordinates("contact","contact");
+    qs.push(DB.prepare("UPDATE messages SET contact_id=? WHERE contact_id IS NULL AND "+original+" AND EXISTS(SELECT 1 FROM contacts WHERE "+guard+") AND NOT EXISTS(SELECT 1 FROM contacts WHERE id<>? AND "+match+")")
+      .bind(id,...coordinateArgs(oldEmail,oldPhone),...guardArgs,id,...coordinateArgs(oldEmail,oldPhone)));
+  }
+  qs.push(DB.prepare("UPDATE contacts SET prenom=?,nom=?,email=?,telephone=?,active=?,consent=?,approval_status=?,updated_at=CURRENT_TIMESTAMP WHERE "+guard)
+    .bind(prenom,nom,email,telephone,active,consent,approval,...guardArgs));
+  const results=await DB.batch(qs);
+  if(!results.at(-1)?.meta?.changes)return fail(409,"Coordonnée déjà utilisée ou fiche modifiée depuis son ouverture.");
+  return {status:200,coordinatesChanged:changed};
 }
 function attachmentAllowed(file) {
   const ext = String(file.name || "")
@@ -109,4 +157,4 @@ function validFileSignature(file, bytes) {
   return true;
 }
 
-export { contacts, contactPayload, attachmentAllowed, publicRateLimited, validFileSignature };
+export { contacts, contactPayload, saveAdminContact, attachmentAllowed, publicRateLimited, validFileSignature };

@@ -151,3 +151,64 @@ test('Migration sur base déjà dotée du champ consent : préservation des vale
   assert.equal(f.rows()[0].consent,1);
   assert.equal(f.rows()[0].active,0);
 });
+
+test('Carnet privé : création, édition, conflits, consentement et historique',async t=>{
+  const {default:worker}=await import('./worker.js');
+  const f=fixture(),env={...envDefaults,DB:f.DB};t.after(()=>f.close());
+  const oldFetch=global.fetch;global.fetch=async()=>{throw Error('Réseau interdit');};t.after(()=>global.fetch=oldFetch);
+  const post=(path,b,cookie='',origin=SITE)=>worker.fetch(new Request(API+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',Cookie:cookie},body:JSON.stringify(b)}),env);
+  const save=(b,cookie,origin)=>post('/api/admin/contacts/save',b,cookie,origin);
+  const data={prenom:'Élodie',nom:'Martin',email:'ELODIE@example.invalid',telephone:'+33 6 00 01 02 03'};
+  const r=await post('/api/login',{password:env.ADMIN_PASSWORD});assert.equal(r.status,200);const cookie=r.headers.get('set-cookie').split(';')[0];
+  const expected=c=>Object.fromEntries(['prenom','nom','email','telephone','updated_at'].map(k=>[k,String(c[k]??'')]));
+  assert.equal((await save(data,'')).status,401);
+  assert.equal((await save(data,cookie,'https://evil.invalid')).status,403);
+  assert.equal((await save({...data,email:'bad'},cookie)).status,400);
+  assert.equal((await save({...data,email:'',telephone:''},cookie)).status,400);
+  assert.equal((await save({...data,prenom:'X\nY'},cookie)).status,400);
+  assert.equal((await save(data,cookie)).status,200);
+  let c=f.rows()[0];assert.equal(c.email,'elodie@example.invalid');assert.equal(c.telephone,'0600010203');assert.equal(c.nom,'Martin');assert.equal(c.active,0);assert.equal(c.consent,0);
+  assert.equal((await save({...data,email:'duplicate@example.invalid',telephone:'06 00 01 02 03'},cookie)).status,409);
+  assert.equal((await save({...data,telephone:'',email:'elodie@example.invalid'},cookie)).status,409);
+  assert.equal((await save({prenom:'Autre',nom:'',email:'other@example.invalid',telephone:''},cookie)).status,200);
+  f.d.prepare("UPDATE contacts SET active=1,consent=1 WHERE id=?").run(c.id);
+  const m=Number(f.d.prepare("INSERT INTO messages(prenom,contact,message) VALUES(?,?,?)").run('Élodie','elodie@example.invalid','Historique original').lastInsertRowid);
+  f.d.prepare("INSERT INTO messages(prenom,contact,message) VALUES(?,?,?)").run('Élodie','+33 6 00 01 02 03','Téléphone historique');
+  f.d.prepare("INSERT INTO messages(prenom,contact,message) VALUES(?,?,?)").run('Autre','other@example.invalid','Autre historique');
+  let update={...data,id:c.id,prenom:'Lodie',nom:'Durand',expected:expected(c)};
+  assert.equal((await save(update,cookie)).status,200);c=f.rows()[0];
+  assert.equal(c.prenom,'Lodie');assert.equal(c.nom,'Durand');assert.equal(c.active,1);assert.equal(c.consent,1);
+  assert.equal((await save(update,cookie)).status,409);
+  update={prenom:c.prenom,nom:c.nom,email:'other@example.invalid',telephone:c.telephone,id:c.id,expected:expected(c)};
+  assert.equal((await save(update,cookie)).status,409);
+  assert.equal(f.d.prepare('SELECT contact_id FROM messages WHERE id=?').get(m).contact_id,null);
+  update.email='new-address@example.invalid';
+  const changed=await save(update,cookie);assert.equal(changed.status,200);const payload=await changed.json();assert.equal(payload.coordinatesChanged,true);
+  c=f.rows()[0];assert.equal(c.email,update.email);assert.equal(c.active,0);assert.equal(c.consent,0);assert.equal(c.id,update.id);
+  const history=f.d.prepare('SELECT contact,contact_id,message FROM messages ORDER BY id').all();
+  assert.equal(history[0].contact_id,c.id);assert.equal(history[0].contact,'elodie@example.invalid');assert.equal(history[0].message,'Historique original');
+  assert.equal(history[1].contact_id,c.id);assert.equal(history[2].contact_id,null);assert.equal(payload.messages.find(x=>x.id===m).contact_id,c.id);
+  assert.equal((await save({...update,id:999999,expected:expected(c)},cookie)).status,404);
+  assert.equal((await post('/api/contacts',{prenom:c.prenom,email:c.email,telephone:'',consent:true})).status,200);
+  assert.equal(f.rows()[0].consent,0,'Coordonnées incomplètes : aucun transfert de consentement');
+  assert.equal((await post('/api/contacts',{prenom:c.prenom,email:c.email,telephone:c.telephone,consent:true})).status,200);
+  c=f.rows()[0];assert.equal(c.consent,1);assert.equal(c.active,0);assert.equal(c.approval_status,'pending');
+
+  assert.equal((await post('/api/contacts/delete',{id:c.id},cookie)).status,200);
+  assert.equal(f.d.prepare('SELECT message FROM messages WHERE id=?').get(m).message,'Historique original');
+});
+
+test('Carnet : regroupement des messages historiques et nouvelle adresse seule proposée',()=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const src=fs.readFileSync('admin-contacts.html','utf8');
+  const start=src.indexOf('      function emailKey('),end=src.indexOf('      const fullName=',start);
+  assert(start>=0&&end>start);
+  const c={id:4,prenom:'Lodie',nom:'Durand',email:'new@example.invalid',telephone:'0600010203',active:0};
+  const context={contacts:[c],messages:[{id:1,prenom:'Élodie',contact:'old@example.invalid',contact_id:4},{id:2,prenom:'Autre',contact:'other@example.invalid'}],people:[],draw:()=>{}};
+  vm.createContext(context);vm.runInContext(src.slice(start,end)+'\nrebuild();',context);
+  assert.equal(context.people.length,2);
+  const person=context.people.find(p=>p.c?.id===4);
+  assert.equal(person.nom,'Durand');assert.equal(person.prenom,'Lodie');assert.deepEqual(Array.from(person.emails),['new@example.invalid']);assert.equal(person.ms.length,1);
+  assert.equal(context.people.find(p=>!p.c).emails[0],'other@example.invalid');
+  assert.match(src,/id="contactEditor"/);assert.match(src,/id="contactSort"/);assert.match(src,/data-edit-contact/);
+});

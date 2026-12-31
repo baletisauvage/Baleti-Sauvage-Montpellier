@@ -64,6 +64,7 @@ async function init(DB) {
     // Unknown historic consent must remain unconfirmed, never inferred.
     consent: "INTEGER NOT NULL DEFAULT 0",
     approval_status: "TEXT NOT NULL DEFAULT 'approved'",
+    nom: "TEXT NOT NULL DEFAULT ''",
   });
   await DB.prepare(
     "CREATE TABLE IF NOT EXISTS published_attachments (id TEXT PRIMARY KEY, source_message_id INTEGER, original_name TEXT NOT NULL, media_type TEXT NOT NULL, title TEXT NOT NULL, kind TEXT NOT NULL, published_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
@@ -109,6 +110,7 @@ async function init(DB) {
     attachment_type: "TEXT",
     attachment_size: "INTEGER",
     treated: "INTEGER NOT NULL DEFAULT 0",
+    contact_id: "INTEGER",
   });
 }
 
@@ -182,7 +184,7 @@ async function messages(DB) {
   return (
     (
       await DB.prepare(
-        "SELECT m.id,m.prenom,m.contact,m.message,m.date_creation,m.lu,m.treated,m.attachment_file_id,m.attachment_name,m.attachment_type,m.attachment_size,(SELECT COUNT(*) FROM published_attachments p WHERE p.source_message_id=m.id) AS published_count FROM messages m ORDER BY m.id DESC LIMIT 200",
+        "SELECT m.id,m.prenom,m.contact,m.contact_id,m.message,m.date_creation,m.lu,m.treated,m.attachment_file_id,m.attachment_name,m.attachment_type,m.attachment_size,(SELECT COUNT(*) FROM published_attachments p WHERE p.source_message_id=m.id) AS published_count FROM messages m ORDER BY m.id DESC LIMIT 200",
       ).all()
     ).results || []
   );
