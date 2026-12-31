@@ -267,7 +267,11 @@ async function v71B2Delete(env, key) {
       fileName: row.b2_file_name,
     }),
   });
-  if (!d.ok) throw Error("B2 delete failed");
+  if (!d.ok) {
+    const error = await d.json().catch(() => null);
+    if (!([400,404].includes(d.status) && error?.code === "file_not_present"))
+      throw Error("B2 delete failed");
+  }
   await env.DB.prepare("DELETE FROM b2_file_index WHERE logical_key=?")
     .bind(key)
     .run();

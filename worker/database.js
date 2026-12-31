@@ -12,9 +12,16 @@ async function ensureColumns(DB, t, defs) {
   const i = await DB.prepare(`PRAGMA table_info('${t}')`).all(),
     n = new Set((i.results || []).map((c) => String(c.name)));
 
-  for (const [k, d] of Object.entries(defs))
-    if (!n.has(k))
+  for (const [k, d] of Object.entries(defs)) {
+    if (n.has(k)) continue;
+    try {
       await DB.prepare(`ALTER TABLE ${t} ADD COLUMN ${k} ${d}`).run();
+    } catch (error) {
+      // Another Worker isolate can finish the same migration concurrently.
+      const current = await DB.prepare(`PRAGMA table_info('${t}')`).all();
+      if (!(current.results || []).some(c => String(c.name) === k)) throw error;
+    }
+  }
 }
 
 
@@ -111,7 +118,10 @@ async function init(DB) {
     attachment_size: "INTEGER",
     treated: "INTEGER NOT NULL DEFAULT 0",
     contact_id: "INTEGER",
+    trashed_at: "INTEGER",
+    purge_started: "INTEGER",
   });
+  await DB.prepare("CREATE INDEX IF NOT EXISTS idx_messages_trash ON messages(trashed_at,id)").run();
 }
 
 
@@ -184,7 +194,7 @@ async function messages(DB) {
   return (
     (
       await DB.prepare(
-        "SELECT m.id,m.prenom,m.contact,m.contact_id,m.message,m.date_creation,m.lu,m.treated,m.attachment_file_id,m.attachment_name,m.attachment_type,m.attachment_size,(SELECT COUNT(*) FROM published_attachments p WHERE p.source_message_id=m.id) AS published_count FROM messages m ORDER BY m.id DESC LIMIT 200",
+        "SELECT m.id,m.prenom,m.contact,m.contact_id,m.message,m.date_creation,m.lu,m.treated,m.attachment_file_id,m.attachment_name,m.attachment_type,m.attachment_size,(SELECT COUNT(*) FROM published_attachments p WHERE p.source_message_id=m.id) AS published_count FROM messages m WHERE m.trashed_at IS NULL ORDER BY m.id DESC LIMIT 200",
       ).all()
     ).results || []
   );

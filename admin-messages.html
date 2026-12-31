@@ -397,6 +397,7 @@
       .msg details[data-inbox-id][open]{padding-bottom:12px}
       .msg details[data-inbox-id]>summary:focus-visible{outline:2px solid #17130d}
       .sent-row{border-top:1px solid #d5ccbd;padding:0 8px}
+      .trash-row .actions{padding-bottom:12px}.trash-row .sent-body{overflow-wrap:anywhere}
       .sent-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;padding:8px 0}
       .inbox-sort select{padding:7px;background:#fffdf7;border:1px solid #b9b1a3;min-width:180px;max-width:100%}
       .inbox-sort label{font-size:13px}
@@ -422,7 +423,7 @@
               <path d="m3 6 9 7 9-7" /></svg
             ><span>Messages</span></h1
           ><button type="button" id="newMessage">＋ Nouveau message</button></div
-        ><div class="message-nav" role="group" aria-label="Boîtes de correspondance"><button type="button" data-mail-view="received" aria-pressed="true">Reçus</button><button type="button" data-mail-view="sent" aria-pressed="false">Envoyés</button></div><div id="receivedView"><div id="status" class="status" role="status" aria-live="polite"
+        ><div class="message-nav" role="group" aria-label="Boîtes de correspondance"><button type="button" data-mail-view="received" aria-pressed="true">Reçus</button><button type="button" data-mail-view="sent" aria-pressed="false">Envoyés</button><button type="button" data-mail-view="trash" aria-pressed="false">Corbeille</button></div><div id="receivedView"><div id="status" class="status" role="status" aria-live="polite"
           >Chargement…</div
         ><div class="inbox-tools"
           ><label for="messageSearch">Rechercher un message</label
@@ -450,11 +451,16 @@
           ><button type="button" id="bulkRead" disabled
             >Marquer comme lus</button
           ><button type="button" id="bulkMail" hidden>Message groupé</button><button type="button" id="bulkDelete" class="delete" disabled
-            >Supprimer la sélection</button
+            >Mettre à la corbeille</button
           ></div
         ><div id="list"></div></div><section id="sentView" hidden>
           <div class="inbox-tools"><label for="sentSearch">Rechercher dans les envois</label><input id="sentSearch" type="search" placeholder="Destinataire, objet, texte…"></div>
           <p id="sentStatus" role="status" aria-live="polite"></p><div id="sentList"></div><button id="sentMore" type="button" hidden>Afficher les envois plus anciens</button>
+        </section><section id="trashView" hidden aria-label="Corbeille des messages">
+          <p>Les messages et leurs pièces jointes sont récupérables pendant 30 jours. Ensuite, ils sont supprimés définitivement.</p>
+          <p id="trashStatus" role="status" aria-live="polite"></p>
+          <div id="trashList"></div>
+          <div class="actions"><button type="button" id="trashPrev" hidden>Précédent</button><button type="button" id="trashNext" hidden>Suivant</button></div>
         </section></section></main
     ><dialog
       id="attachmentPreview"
@@ -747,16 +753,14 @@
           .filter(
             (m) =>
               selectedMessages.has(String(m.id)) &&
-              (action === "delete" || !Number(m.lu)),
+              (action === "trash" || !Number(m.lu)),
           )
           .map((m) => Number(m.id));
         if (!ids.length) return;
         if (
-          action === "delete" &&
+          action === "trash" &&
           !(await baletiConfirm(
-            "Supprimer définitivement " +
-              ids.length +
-              " message(s) sélectionné(s), ainsi que leurs pièces jointes éventuelles ?",
+            "Mettre " + ids.length + " message(s) à la corbeille ? Restauration possible pendant 30 jours.",
           ))
         )
           return;
@@ -769,16 +773,14 @@
             messages = j.messages || [];
             done = ids.length;
           } else {
-            for (const id of ids) {
-              const j = await post("/api/messages/" + action, { id });
-              messages = j.messages || [];
-              done++;
-            }
+            const j = await post("/api/messages/trash", { ids });
+            messages = j.messages || [];
+            done = j.moved;
           }
           selectedMessages.clear();
           render();
           document.getElementById("status").textContent =
-            done + " message(s) traité(s).";
+            done + (action === "trash" ? " message(s) placé(s) à la corbeille." : " message(s) marqué(s) comme lu(s).");
         } catch (e) {
           render();
           document.getElementById("status").textContent =
@@ -790,7 +792,7 @@
       }
       document.getElementById("bulkRead").onclick = () => bulkAction("read");
       document.getElementById("bulkDelete").onclick = () =>
-        bulkAction("delete");
+        bulkAction("trash");
       async function call(p, o = {}) {
         return window.baletiApi(API + p, o, {"redirect401":true,"checkOk":"false","detail":true});
       }
@@ -1058,7 +1060,7 @@
         const counts={all:messages.length,new:unread,pending:messages.filter(m=>!Number(m.treated)).length,done:messages.filter(m=>Number(m.treated)).length};
         document.querySelectorAll("[data-inbox]").forEach(b=>b.textContent=filterLabels[b.dataset.inbox]+" ("+counts[b.dataset.inbox]+")");
         const rowHtml=m=>
-                  `<article class="msg ${Number(m.lu) ? "" : "unread"}"><label class="message-select"><input type="checkbox" aria-label="Sélectionner ${esc(m.prenom||"Visiteur")}" data-select-message="${m.id}" ${selectedMessages.has(String(m.id)) ? "checked" : ""}></label><details data-inbox-id="${m.id}" ${inboxOpen.has(String(m.id)) ? "open" : ""}><summary><span class="inbox-name">${Number(m.lu) ? "" : "● "}${esc(m.prenom || "Visiteur")}</span><span class="inbox-date">${esc(date(m.date_creation))}</span><span class="inbox-preview">${esc(String(m.message || "").slice(0, 130))}</span><span class="inbox-state ${Number(m.treated) ? "done" : ""}">${!Number(m.lu)?"Non lu · ":""}${Number(m.treated)?"✓ Traité":"À traiter"}${m.attachment_file_id ? " · 📎 Pièce jointe" : ""}</span></summary>${m.contact ? `<p><strong>Contact :</strong> ${esc(m.contact)}</p>` : ""}<p class="text">${esc(m.message)}</p>${m.attachment_file_id ? `<div class="attachment"><p class="attachment-meta"><strong>Pièce jointe :</strong> ${esc(m.attachment_name || "fichier")} · ${esc(m.attachment_type || "fichier")} · ${esc(size(m.attachment_size))}</p><div class="attachment-tools"><button type="button" class="preview-button" data-preview="${m.id}">Aperçu</button><button type="button" data-download="${m.id}" data-name="${esc(m.attachment_name || "piece-jointe")}">Télécharger la pièce jointe</button> ${Number(m.published_count) > 0 ? `<span class="published-badge">✓ Publié dans ${publicationDestination(m)}</span>` : `<button type="button" data-publish="${m.id}">Publier sur le site</button>`}</div></div>` : ""}${messageReply(m)}<div class="actions">${Number(m.lu) ? "" : `<button data-read="${m.id}">Marquer comme lu</button>`}<button class="delete" data-del="${m.id}">Supprimer</button></div></details></article>`;
+                  `<article class="msg ${Number(m.lu) ? "" : "unread"}"><label class="message-select"><input type="checkbox" aria-label="Sélectionner ${esc(m.prenom||"Visiteur")}" data-select-message="${m.id}" ${selectedMessages.has(String(m.id)) ? "checked" : ""}></label><details data-inbox-id="${m.id}" ${inboxOpen.has(String(m.id)) ? "open" : ""}><summary><span class="inbox-name">${Number(m.lu) ? "" : "● "}${esc(m.prenom || "Visiteur")}</span><span class="inbox-date">${esc(date(m.date_creation))}</span><span class="inbox-preview">${esc(String(m.message || "").slice(0, 130))}</span><span class="inbox-state ${Number(m.treated) ? "done" : ""}">${!Number(m.lu)?"Non lu · ":""}${Number(m.treated)?"✓ Traité":"À traiter"}${m.attachment_file_id ? " · 📎 Pièce jointe" : ""}</span></summary>${m.contact ? `<p><strong>Contact :</strong> ${esc(m.contact)}</p>` : ""}<p class="text">${esc(m.message)}</p>${m.attachment_file_id ? `<div class="attachment"><p class="attachment-meta"><strong>Pièce jointe :</strong> ${esc(m.attachment_name || "fichier")} · ${esc(m.attachment_type || "fichier")} · ${esc(size(m.attachment_size))}</p><div class="attachment-tools"><button type="button" class="preview-button" data-preview="${m.id}">Aperçu</button><button type="button" data-download="${m.id}" data-name="${esc(m.attachment_name || "piece-jointe")}">Télécharger la pièce jointe</button> ${Number(m.published_count) > 0 ? `<span class="published-badge">✓ Publié dans ${publicationDestination(m)}</span>` : `<button type="button" data-publish="${m.id}">Publier sur le site</button>`}</div></div>` : ""}${messageReply(m)}<div class="actions">${Number(m.lu) ? "" : `<button data-read="${m.id}">Marquer comme lu</button>`}<button class="delete" data-del="${m.id}">Mettre à la corbeille</button></div></details></article>`;
         list.innerHTML=groups.length?groups.map(g=>g.label?`<details class="inbox-group" data-inbox-group="${esc(g.key)}" ${groupVisible(g)?"open":""}><summary>${esc(g.label)} (${g.rows.length})</summary>${g.rows.map(rowHtml).join("")}</details>`:g.rows.map(rowHtml).join("")).join(""):"<p>Aucun message dans cette vue.</p>";
         list.querySelectorAll("[data-inbox-group]").forEach(d=>d.addEventListener("toggle",()=>{
           if(!d.isConnected)return;if(d.open)closedGroups.delete(d.dataset.inboxGroup);else{closedGroups.add(d.dataset.inboxGroup);d.querySelectorAll("[data-select-message]").forEach(b=>{selectedMessages.delete(b.dataset.selectMessage);b.checked=false;});}updateBulk();
@@ -1140,19 +1142,21 @@
             (b.onclick = async () => {
               if (
                 !(await baletiConfirm(
-                  "Supprimer définitivement ce message et sa pièce jointe éventuelle ?",
+                  "Mettre ce message à la corbeille ? Restauration possible pendant 30 jours.",
                 ))
               )
                 return;
               try {
-                const j = await post("/api/messages/delete", {
-                  id: +b.dataset.del,
-                });
+                b.disabled = true;
+                const j = await post("/api/messages/trash", {id: +b.dataset.del});
                 messages = j.messages || [];
                 render();
+                document.getElementById("status").textContent = "Message placé à la corbeille.";
+
               } catch (e) {
                 document.getElementById("status").textContent =
                   "Erreur : " + e.message;
+                b.disabled = false;
               }
             }),
         );
@@ -1198,12 +1202,54 @@
       }
       sentMore.onclick=()=>loadSent(false);
       sentSearch.oninput=()=>{clearTimeout(sentTimer);sentTimer=setTimeout(()=>loadSent(true),180);};
+      const trashList=document.getElementById("trashList"),trashStatus=document.getElementById("trashStatus"),trashPrev=document.getElementById("trashPrev"),trashNext=document.getElementById("trashNext");
+      let trashPage=1,trashSeq=0,trashBusy=false;
+      const trashDate=seconds=>new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",dateStyle:"medium",timeStyle:"short"}).format(new Date(seconds*1000));
+      async function loadTrash(page=1,notice=""){
+        const seq=++trashSeq;
+        trashStatus.textContent="Chargement…";trashList.replaceChildren();trashPrev.hidden=trashNext.hidden=true;
+        try{
+          const j=await call("/api/messages/trash?page="+page);
+          if(seq!==trashSeq)return;
+          if(!j.items.length&&page>1)return loadTrash(page-1,notice);
+          trashPage=page;
+          trashStatus.textContent=(notice?notice+" — ":"")+(j.total?j.total+" message(s) dans la corbeille.":"La corbeille est vide.");
+          trashPrev.hidden=page===1;trashNext.hidden=page*j.limit>=j.total;
+          for(const m of j.items){
+            const d=document.createElement("details");
+            d.className="sent-row trash-row";
+            const pending=m.purge_started!=null||m.trashed_at+j.retention<=j.serverTime;
+            d.innerHTML=`<summary><span class="inbox-name">${esc(m.prenom||"Message")}</span><span class="inbox-date">${esc(trashDate(m.trashed_at).split(" à ")[0])}</span><span class="inbox-preview">${esc(String(m.message||"").slice(0,120))}</span><span class="inbox-state">${pending?"Suppression définitive en attente":"Récupérable jusqu’au "+esc(trashDate(m.trashed_at+j.retention))}</span></summary><div class="sent-body">${esc(m.contact||"")}
+${esc(m.message||"")}${m.attachment_name?"\nPièce jointe : "+esc(m.attachment_name):""}</div><div class="actions">${pending?"":'<button type="button" data-trash-restore>Restaurer</button>'}<button type="button" class="delete" data-trash-purge>Supprimer définitivement</button></div>`;
+            for(const button of d.querySelectorAll("button"))button.onclick=async()=>{
+              if(trashBusy)return;
+              const purge=button.hasAttribute("data-trash-purge");
+              trashBusy=true;
+              try{
+                if(purge&&!(await baletiConfirm("Supprimer définitivement ce message et sa pièce jointe éventuelle ? Cette action est irréversible.")))return;
+                button.disabled=true;
+                const result=await post(purge?"/api/messages/delete":"/api/messages/restore",{id:m.id});
+                messages=result.messages||[];render();
+                await loadTrash(trashPage,purge?"Message supprimé définitivement.":"Message restauré.");
+              }catch(e){await loadTrash(trashPage,"Erreur : "+e.message);}
+              finally{trashBusy=false;button.disabled=false;}
+            };
+            trashList.append(d);
+          }
+        }catch(e){if(seq===trashSeq)trashStatus.textContent="Erreur : "+e.message;}
+      }
+      trashPrev.onclick=()=>loadTrash(trashPage-1);
+      trashNext.onclick=()=>loadTrash(trashPage+1);
       document.querySelectorAll("[data-mail-view]").forEach(b=>b.onclick=()=>{
         sentActive=b.dataset.mailView==="sent";
+        const trashActive=b.dataset.mailView==="trash";
         document.querySelectorAll("[data-mail-view]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
-        document.getElementById("receivedView").hidden=sentActive;
+        document.getElementById("receivedView").hidden=sentActive||trashActive;
         document.getElementById("sentView").hidden=!sentActive;
+        document.getElementById("trashView").hidden=!trashActive;
         if(sentActive)loadSent(true);
+        if(trashActive)loadTrash();
+        else{trashSeq++;trashList.replaceChildren();}
       });
       function mailDirectory(){const knownIds=new Set(contacts.map(c=>Number(c.id)));return [...contacts.map(c=>({email:c.email,name:c.prenom})),...messages.filter(m=>!m.contact_id||!knownIds.has(Number(m.contact_id))).map(m=>({email:window.baletiReplyCoords(m.contact).email,name:m.prenom}))].filter(p=>p.email);}
       document.getElementById("newMessage").onclick=()=>window.baletiOpenComposer(API,[],()=>{if(sentActive)loadSent(true);},mailDirectory());
