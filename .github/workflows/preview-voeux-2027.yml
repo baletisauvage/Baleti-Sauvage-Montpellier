@@ -14,7 +14,7 @@ jobs:
         with:
           node-version: '24'
       - run: |
-          npm install --no-save --ignore-scripts playwright@1.58.2
+          npm install --no-save --ignore-scripts playwright@1.58.2 @ffmpeg-installer/linux-x64@4.1.0
           if command -v google-chrome; then
             echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
           else
@@ -22,8 +22,11 @@ jobs:
           fi
       - run: node preview-voeux.cjs
       - run: |
-          ffmpeg -hide_banner -loglevel error -y -framerate 10 -i preview-frames/%03d.png -c:v libx264 -pix_fmt yuv420p -crf 26 -movflags +faststart apercu-voeux-2027.mp4
-          ffprobe -v error -show_entries format=duration,size -of default=nw=1 apercu-voeux-2027.mp4
+          node_modules/@ffmpeg-installer/linux-x64/ffmpeg -hide_banner -loglevel error -y -framerate 10 -i preview-frames/%03d.png -c:v libx264 -pix_fmt yuv420p -crf 26 -movflags +faststart apercu-voeux-2027.mp4
+          wc -c apercu-voeux-2027.mp4 apercu-voeux-2027.png
+          sha256sum apercu-voeux-2027.mp4 apercu-voeux-2027.png
+          base64 -w 12000 apercu-voeux-2027.mp4 | sed 's/^/PREVIEWMP4:/'
+          base64 -w 12000 apercu-voeux-2027.png | sed 's/^/PREVIEWPNG:/'
       - uses: actions/upload-artifact@v4
         with:
           name: apercu-voeux-2027
