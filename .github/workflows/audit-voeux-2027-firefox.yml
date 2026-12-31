@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -16,6 +16,6 @@ jobs:
       - name: Install official Playwright Firefox
         run: |
           npm install --no-save --ignore-scripts playwright@1.58.2
-          npx playwright install firefox
+          PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64 npx playwright install firefox
       - name: Verify the exact deployed homepage on Firefox
         run: node firefox-voeux-preview.cjs
