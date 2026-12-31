@@ -64,6 +64,31 @@ test("Contacts : rapprochement par email, recherche sans accent et collage multi
   assert.throws(()=>w.baletiPastedRecipients("new@example.invalid;bad",[]),/Adresse invalide/);
   assert.throws(()=>w.baletiPastedRecipients("new@example.invalid",Array.from({length:25},(_,i)=>({email:i+"@example.invalid"}))),/25 destinataires/);
 });
+test("Liste à cocher : ordre alphabétique, recherche, sélection persistante et limite sans ajout partiel",()=>{
+  const w=ui(),d=w.baletiRecipientDirectory([],[
+    {email:"zoe@example.invalid",name:"Zoé"},{email:"elodie@example.invalid",name:"Élodie"},
+    {email:"alice@example.invalid",name:"Alice"},{email:"ELODIE@example.invalid",name:"Autre"},
+    {email:"bad",name:"Invalide"}]);
+  const all=clone(w.baletiChecklistContacts(d));
+  assert.deepEqual(all.map(p=>p.name),["Alice","Élodie","Zoé"]);
+  assert.deepEqual(clone(w.baletiChecklistContacts(d,"elodie")),[{email:"elodie@example.invalid",name:"Élodie"}]);
+  assert.equal(w.baletiChecklistContacts(d,"zoe@").length,1);
+  let rows=[{email:"elodie@example.invalid",name:"Lodie",preserveName:true},{email:"new@example.invalid",name:"Nouvelle"},{email:"",name:""}];
+  rows=w.baletiChangeContactSelection(rows,["alice@example.invalid","elodie@example.invalid"],true,d);
+  assert.deepEqual(clone(rows),[{email:"elodie@example.invalid",name:"Lodie",preserveName:true},{email:"new@example.invalid",name:"Nouvelle"},{email:"alice@example.invalid",name:"Alice"}]);
+  const visible=w.baletiChecklistContacts(d,"zoe").map(p=>p.email);
+  rows=w.baletiChangeContactSelection(rows,visible,true,d);
+  assert.equal(rows.length,4);assert.equal(w.baletiRecipientRows(rows).names.get("elodie@example.invalid"),"Lodie");
+  rows=w.baletiChangeContactSelection(rows,visible,false,d);assert.equal(rows.length,3);
+  assert.equal(w.baletiChangeContactSelection(rows,["not-a-contact@example.invalid"],true,d).length,3);
+  const large=new Map(Array.from({length:26},(_,i)=>[i+"@example.invalid","Personne "+i]));
+  const full=w.baletiChangeContactSelection([],Array.from(large.keys()).slice(0,25),true,large);
+  assert.equal(full.length,25);
+  assert.throws(()=>w.baletiChangeContactSelection(full,[...large.keys()],true,large),/25 destinataires maximum/);
+  assert.equal(full.length,25);
+  assert.throws(()=>w.baletiChangeContactSelection([],Array.from(large.keys()),true,large),/25 destinataires maximum/);
+  assert.equal(w.baletiChangeContactSelection(full,[...large.keys()].slice(0,2),false,large).length,23);
+});
 test("Historique D1 privé, objet RFC 2047, refus doublons et contacts sans consentement",async()=>{
   const sql=new DatabaseSync(":memory:");class Q{
     constructor(q,args=[]){this.q=q;this.args=args;}bind(...a){return new Q(this.q,a);}
@@ -107,7 +132,7 @@ test("Historique D1 privé, objet RFC 2047, refus doublons et contacts sans cons
 test("Les pages d’administration compilent et les commandes principales sont présentes",()=>{
   for(const name of ["admin-messages.html","admin-contacts.html"]){
     const src=fs.readFileSync(name,"utf8");for(const m of src.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script\s*>/g))assert.doesNotThrow(()=>new Function(m[1]));
-    assert.match(src,/admin-gmail\.js\?v=mail-compat-1/);
+    assert.match(src,/admin-gmail\.js\?v=group-contacts-1/);
     assert.match(src,/baletiOpenComposer/);
   }
   const src=fs.readFileSync("admin-messages.html","utf8");assert.match(src,/id="inboxSort"/);assert.match(src,/data-inbox="new"/);assert.match(src,/id="sentView"/);assert.match(src,/id="bulkMail"/);assert.match(src,/localStorage\.setItem\("baleti-inbox-sort"/);
@@ -148,20 +173,31 @@ test("Chromium : liste compacte, tri mémorisé, nouveau message, envoi groupé 
     await page.locator("#inboxSort").selectOption("recent");
     assert.equal(await page.locator(".msg .inbox-name").first().innerText(),"● Camille");
     await page.reload();await page.locator(".msg").first().waitFor();assert.equal(await page.locator("#inboxSort").inputValue(),"recent");
-    await page.locator('#selectAllMessages').check();await page.locator("#bulkMail").click();
+    await page.locator("#newMessage").click();
     await page.locator("#baletiComposer").waitFor();
+    assert.equal(await page.locator("[data-compose-contact]").count(),3);
+    const elodie=page.getByRole("checkbox",{name:"Élodie — elodie@example.invalid"});
+    const camilleCheck=page.getByRole("checkbox",{name:"Camille — camille@example.invalid"});
+    await elodie.check();await page.locator("[data-contact-search]").fill("camille");await camilleCheck.check();
+    await page.locator("[data-contact-search]").fill("");assert(await elodie.isChecked());assert(await camilleCheck.isChecked());
+    await page.getByRole("checkbox",{name:"Martin — martin@example.invalid"}).check();
+    await page.locator("[data-contact-search]").fill("martin");await page.locator("[data-contact-uncheck-visible]").click();await page.locator("[data-contact-search]").fill("");
+    assert(!(await page.getByRole("checkbox",{name:"Martin — martin@example.invalid"}).isChecked()));
+    assert.equal(await page.locator("[data-recipient-email]").count(),2);
+    await page.locator("[data-recipient-summary]").click();
+    const names=await page.locator("[data-recipient-name]").evaluateAll(inputs=>inputs.map(i=>i.value));
+    await page.locator("[data-recipient-name]").nth(names.indexOf("Élodie")).fill("Lodie");
+    await page.locator("[data-recipient-add]").click();
+    await page.locator("[data-recipient-email]").last().fill("new@example.invalid");
     assert.equal(await page.locator("[data-recipient-email]").count(),3);
-    await page.locator("[data-recipient-row]").filter({has:page.locator('input[data-recipient-email]')}).evaluateAll(rows=>{
-      const row=rows.find(r=>r.querySelector("[data-recipient-email]").value==="martin@example.invalid");row.querySelector("[data-recipient-remove]").click();
-    });
-    const camille=page.locator("[data-recipient-row]").filter({has:page.locator('input[data-recipient-email]')});
-    const names=await camille.locator("[data-recipient-name]").evaluateAll(inputs=>inputs.map(i=>i.value));
-    await camille.locator("[data-recipient-name]").nth(names.indexOf("Élodie")).fill("Lodie");
+    await page.locator("[data-recipient-remove]").last().click();
+    assert(await elodie.isChecked());assert(await camilleCheck.isChecked());
     await page.locator("#baletiComposer textarea[aria-label='Message']").fill("Bonjour {prénom}, test");
     await page.locator("#baletiComposer [data-channel='gmail']").click();
     await page.getByText("2 sur 2 envoi(s) confirmé(s).",{exact:true}).waitFor();assert.equal(sent.length,2);
     const e=sent.find(s=>s.includes("elodie@example.invalid")),c=sent.find(s=>s.includes("camille@example.invalid"));
     assert(e&&c);assert(!e.includes("camille@example.invalid"));assert(!c.includes("elodie@example.invalid"));assert(e.includes("Bonjour Lodie, test"));assert(c.includes("Bonjour Camille, test"));
+    assert(!(await elodie.isChecked()));assert(!(await camilleCheck.isChecked()));
     await page.locator("[data-compose-close]").click();await page.locator('[data-mail-view="sent"]').click();
     await page.locator(".sent-row").first().click();await page.getByText("Message test",{exact:true}).waitFor();
   }finally{await browser.close();}

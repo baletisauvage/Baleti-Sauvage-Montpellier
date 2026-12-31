@@ -372,6 +372,26 @@
     if(used.size+additions.length>MAX_RECIPIENTS)throw Error("25 destinataires maximum par envoi groupé.");
     return additions;
   }
+  function checklistContacts(directory,query=""){
+    const q=normalized(query);
+    return [...directory].filter(([email,name])=>!q||normalized(email).includes(q)||normalized(name).includes(q))
+      .sort(([a,x],[b,y])=>(x||a).localeCompare(y||b,"fr",{sensitivity:"base"})||a.localeCompare(b))
+      .map(([email,name])=>({email,name}));
+  }
+  function changeContactSelection(rows,emails,checked,directory){
+    const wanted=new Set(emails.filter(email=>directory.has(email)));
+    const emailOf=r=>{try{return singleAddress(r.email);}catch{return "";}};
+    // Keep typed names, including manual corrections, and unfinished addresses.
+    // A blank placeholder takes no slot.
+    const existing=rows.filter(r=>String(r.email||"").trim()||String(r.name||"").trim());
+    if(!checked)return existing.filter(r=>!wanted.has(emailOf(r)));
+    const used=new Set(existing.map(emailOf).filter(Boolean));
+    const additions=[...wanted].filter(email=>!used.has(email));
+    if(existing.length+additions.length>MAX_RECIPIENTS)throw Error("25 destinataires maximum. Affine ta recherche ou décoche des contacts.");
+    return [...existing,...additions.map(email=>({email,name:directory.get(email)||""}))];
+  }
+  window.baletiChecklistContacts=checklistContacts;
+  window.baletiChangeContactSelection=changeContactSelection;
   window.baletiRecipientRows=recipientRows;
   window.baletiRecipientDirectory=recipientDirectory;
   window.baletiFindRecipients=findRecipients;
@@ -395,12 +415,26 @@
       '#baletiComposer .recipient-suggestions{display:grid;gap:3px;margin:5px 0 0}#baletiComposer .recipient-suggestions[hidden]{display:none}'+
       '#baletiComposer .recipient-suggestions button{min-height:36px;text-align:left;background:#f4f0e7;border:1px solid #d6cec0;border-radius:4px;color:#21392e;font:14px Arial,sans-serif;padding:7px;overflow-wrap:anywhere}'+
       '#baletiComposer .recipient-help{display:block;font:13px/1.5 Arial,sans-serif;color:#62594c;margin:5px 0 10px}'+
+      '#baletiComposer .contact-picker{border:1px solid #d6cec0;border-radius:8px;background:#fffdf7;padding:12px;margin:6px 0 10px}'+
+      '#baletiComposer .contact-search{box-sizing:border-box;width:100%;padding:10px;font:16px Arial,sans-serif;background:#fff;border:1px solid #b9b1a3;border-radius:5px}'+
+      '#baletiComposer .contact-checklist{max-height:232px;overflow:auto;overscroll-behavior:contain;border-top:1px solid #ded7c9;margin-top:8px}'+
+      '#baletiComposer .contact-option{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;gap:8px;margin:0;padding:9px 5px;border-bottom:1px solid #e8e1d4;cursor:pointer;font:14px Arial,sans-serif}'+
+      '#baletiComposer .contact-option:has(input:checked){background:#e5eee7}#baletiComposer .contact-option input{appearance:auto;width:18px;height:18px;min-height:0;margin:0;accent-color:#24543f}'+
+      '#baletiComposer .contact-option span{min-width:0;overflow-wrap:anywhere}#baletiComposer .contact-option small{display:block;font:12px/1.45 Arial,sans-serif;color:#62594c}'+
+      '#baletiComposer .contact-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:8px}#baletiComposer .contact-tools button{min-height:34px;padding:5px 8px;font:13px Arial,sans-serif;background:transparent;border:1px solid #b9b1a3;color:#24543f;border-radius:4px}'+
+      '#baletiComposer [data-recipient-details] summary{cursor:pointer;padding:9px 0;font:14px Arial,sans-serif;color:#24543f}'+
+
       '@media(max-width:520px){#baletiComposer .recipient-fields{grid-template-columns:minmax(0,1fr) 40px}#baletiComposer .recipient-fields label{grid-column:1}#baletiComposer [data-recipient-remove]{grid-column:2;grid-row:1/3;align-self:center}}'+
       '</style><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 id="baletiComposerTitle" style="margin:0;font:28px Georgia,serif">Nouveau message</h2><button type="button" data-compose-close aria-label="Fermer">×</button></div>'+
       '<section aria-label="Destinataires" style="margin:12px 0"><h3 style="margin:8px 0;font:18px Georgia,serif">Destinataires</h3>'+
-      '<div data-compose-recipients></div><button type="button" data-recipient-add>＋ Ajouter un destinataire</button>'+
-      '<small class="recipient-help">Recherche par prénom ou e-mail. Pour plusieurs adresses, colle-les directement dans un champ e-mail.</small></section>'+
-      '<small data-compose-count role="status"></small><label style="display:block;margin:10px 0">Objet<input data-compose-subject maxlength="150" style="box-sizing:border-box;width:100%;font:16px Arial" value="Balèti Sauvage Montpellier"></label>'+
+      '<div class="contact-picker" data-contact-picker hidden><input type="search" class="contact-search" data-contact-search placeholder="Rechercher un contact…" aria-label="Rechercher un contact" autocomplete="off">'+
+      '<div class="contact-tools"><button type="button" data-contact-check-visible>Cocher les contacts affichés</button><button type="button" data-contact-uncheck-visible>Décocher les contacts affichés</button><small data-contact-visible-count></small></div>'+
+      '<div class="contact-checklist" data-contact-checklist role="group" aria-label="Contacts à sélectionner"></div><small data-contact-warning role="status"></small></div>'+
+      '<p style="margin:6px 0;font-weight:600" data-compose-count role="status"></p>'+
+      '<button type="button" data-recipient-add>＋ Ajouter une adresse</button>'+
+      '<details data-recipient-details><summary data-recipient-summary>Modifier les destinataires</summary><div data-compose-recipients></div>'+
+      '<small class="recipient-help">Modifie un prénom ou colle plusieurs adresses dans un champ e-mail.</small></details></section>'+
+      '<label style="display:block;margin:10px 0">Objet<input data-compose-subject maxlength="150" style="box-sizing:border-box;width:100%;font:16px Arial" value="Balèti Sauvage Montpellier"></label>'+
       '<small>Chaque destinataire reçoit son propre mail. Le texte {prénom} utilise le prénom de chaque ligne ; sans prénom, « Bonjour, ».</small>'+
       window.baletiReplyBox("","compose","", "", true)+
       '<div data-compose-results aria-live="polite"></div><button type="button" data-compose-save hidden>Ajouter les adresses envoyées aux contacts (sans inscription)</button>';
@@ -409,16 +443,56 @@
       send=panel.querySelector('[data-channel="gmail"]'),status=panel.querySelector("[data-gmail-status]"),close=dialog.querySelector("[data-compose-close]"),count=dialog.querySelector("[data-compose-count]"),results=dialog.querySelector("[data-compose-results]"),save=dialog.querySelector("[data-compose-save]");
     wireAppearance(panel,api);send.style.cssText="background:#24543f;color:white;border:1px solid #24543f;padding:12px 18px;font-weight:bold";
     let rows=[],pasteProblem="";
-    const values=()=>rows.map(row=>({name:row.name.value,email:row.email.value}));
+    const details=dialog.querySelector("[data-recipient-details]"),recipientSummary=dialog.querySelector("[data-recipient-summary]"),picker=dialog.querySelector("[data-contact-picker]"),search=dialog.querySelector("[data-contact-search]"),checklist=dialog.querySelector("[data-contact-checklist]"),checkVisible=dialog.querySelector("[data-contact-check-visible]"),uncheckVisible=dialog.querySelector("[data-contact-uncheck-visible]"),visibleCount=dialog.querySelector("[data-contact-visible-count]"),warning=dialog.querySelector("[data-contact-warning]");
+    const values=()=>rows.map(row=>({name:row.name.value,email:row.email.value,preserveName:row.manual}));
+    let shown=[],checks=new Map();
+    function selectedEmails(){
+      const selected=new Set();
+      for(const row of values())try{selected.add(singleAddress(row.email));}catch{}
+      return selected;
+    }
+    function syncChecklist(){
+      const selected=selectedEmails();
+      for(const [email,input] of checks){input.checked=selected.has(email);input.disabled=busy;}
+      checkVisible.disabled=busy||!shown.some(p=>!selected.has(p.email));
+      uncheckVisible.disabled=busy||!shown.some(p=>selected.has(p.email));
+      visibleCount.textContent=shown.length+" contact(s)";
+      recipientSummary.textContent=selected.size?"Modifier les destinataires ("+selected.size+")":"Saisir une adresse ou modifier un prénom";
+    }
+    function applySelection(emails,checked){
+      if(busy)return;
+      try{
+        const entries=changeContactSelection(values(),emails,checked,known);
+        pasteProblem="";warning.textContent="";replaceRows(entries);hideSuggestions();refreshCount();
+      }catch(e){warning.textContent=e.message;syncChecklist();}
+    }
+    function renderChecklist(){
+      shown=checklistContacts(known,search.value);checks=new Map();checklist.replaceChildren();warning.textContent="";
+      if(!shown.length){const empty=document.createElement("p");empty.textContent="Aucun contact correspondant.";checklist.append(empty);}
+      for(const person of shown){
+        const label=document.createElement("label");label.className="contact-option";
+        const input=document.createElement("input");input.type="checkbox";input.setAttribute("data-compose-contact","");input.setAttribute("aria-label",person.name?person.name+" — "+person.email:person.email);
+        const description=document.createElement("span");
+        const name=document.createElement("strong");name.textContent=person.name||person.email;description.append(name);
+        if(person.name){const address=document.createElement("small");address.textContent=person.email;description.append(address);}
+        label.append(input,description);checklist.append(label);checks.set(person.email,input);
+        input.onchange=()=>applySelection([person.email],input.checked);
+      }
+      syncChecklist();
+    }
+    search.oninput=renderChecklist;
+    checkVisible.onclick=()=>applySelection(shown.map(p=>p.email),true);
+    uncheckVisible.onclick=()=>applySelection(shown.map(p=>p.email),false);
     function hideSuggestions(except=null){for(const row of rows)if(row!==except){row.suggestions.hidden=true;row.suggestions.replaceChildren();}}
     function refreshCount(){
-      add.disabled=busy||rows.length>=MAX_RECIPIENTS;
+      syncChecklist();
+      add.disabled=busy||rows.filter(r=>r.email.value.trim()||r.name.value.trim()).length>=MAX_RECIPIENTS;
       if(pasteProblem){count.textContent=pasteProblem;send.disabled=true;return;}
       try{
         const r=recipientRows(values());
-        count.textContent=r.list.length+" destinataire(s) · "+[...r.names.values()].filter(Boolean).length+" prénom(s) renseigné(s)"+(r.duplicates?" · "+r.duplicates+" doublon(s) ignoré(s)":"");
+        count.textContent=r.list.length+" / 25 destinataire(s) sélectionné(s) · "+[...r.names.values()].filter(Boolean).length+" prénom(s) renseigné(s)"+(r.duplicates?" · "+r.duplicates+" doublon(s) ignoré(s)":"");
         send.disabled=busy;
-      }catch(e){count.textContent=values().some(r=>r.email.trim()||r.name.trim())?e.message:"25 destinataires maximum";send.disabled=true;}
+      }catch(e){count.textContent=values().some(r=>r.email.trim()||r.name.trim())?e.message:"0 / 25 destinataire(s) sélectionné(s)";send.disabled=true;}
     }
     function appendRow(entry={},manual=false){
       const element=document.createElement("div");element.className="recipient-entry";element.setAttribute("data-recipient-row","");
@@ -475,8 +549,14 @@
       rowsBox.replaceChildren();rows=[];
       if(!entries.length)appendRow();else for(const entry of entries)appendRow(entry,!!entry.preserveName);
     }
-    add.onclick=()=>{if(!busy&&rows.length<MAX_RECIPIENTS){pasteProblem="";hideSuggestions();appendRow().email.focus();refreshCount();}};
-    replaceRows(initial.map(email=>({email,name:known.get(email)||""})));refreshCount();
+    add.onclick=()=>{if(!busy&&rows.filter(r=>r.email.value.trim()||r.name.value.trim()).length<MAX_RECIPIENTS){
+      pasteProblem="";warning.textContent="";hideSuggestions();details.open=true;
+      (rows.find(r=>!r.email.value.trim()&&!r.name.value.trim())||appendRow()).email.focus();refreshCount();
+    }};
+    replaceRows(initial.map(email=>({email,name:known.get(email)||""})));
+    picker.hidden=!known.size;details.open=!known.size;
+    if(known.size)renderChecklist();
+    refreshCount();
     if(initialError)count.textContent=initialError;
     close.onclick=()=>{if(!busy)dialog.close();};dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
     dialog.addEventListener("close",()=>dialog.remove());
@@ -514,6 +594,6 @@
         controls.forEach((c,i)=>c.disabled=previous[i]);busy=false;send.textContent=label;refreshCount();
       }
     };
-    dialog.showModal();rows[0].email.focus();
+    dialog.showModal();if(known.size)search.focus();else rows[0].email.focus();
   };
 })();
