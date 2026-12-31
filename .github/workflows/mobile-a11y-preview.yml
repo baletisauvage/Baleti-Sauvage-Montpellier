@@ -1,0 +1,35 @@
+name: Vérification mobile accessibilité (branche de test)
+
+on:
+  push:
+    branches:
+      - audit/mobile-accessibilite-20261231
+
+permissions:
+  contents: read
+
+jobs:
+  mobile-a11y:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Préparer le navigateur de test
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.58.2
+          if command -v google-chrome >/dev/null; then
+            echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Comparer le site avant et après sur trois tailles de smartphone
+        env:
+          RUN_MOBILE_ACCESSIBILITY_TESTS: "1"
+        run: |
+          git show df919072a10793d15bba7b64ed21289b1c8fa9ea:index.html > "$RUNNER_TEMP/index-before.html"
+          MOBILE_BASELINE="$RUNNER_TEMP/index-before.html" node --test public-accessibility.test.cjs

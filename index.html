@@ -2696,6 +2696,14 @@
         outline: 2px solid #fff;
         outline-offset: 3px;
       }
+      .home :is(button,a):focus-visible,
+      .menu-screen button:focus-visible,
+      .modal :is(button,a,input,textarea,select,summary,[tabindex]):focus-visible,
+      .lightbox button:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 3px;
+        box-shadow: 0 0 0 2px #17130d;
+      }
     </style></head
   ><body
     ><main class="home"
@@ -2752,7 +2760,7 @@
           type="button"
           aria-label="Ouvrir le forum"
         ></button></aside></main
-    ><div class="menu-screen" id="menuScreen"
+    ><div class="menu-screen" id="menuScreen" role="dialog" aria-modal="true" tabindex="-1" aria-label="Menu principal"
       ><div class="menu-header"
         ><button class="menu-back" id="menuBack" type="button"
           >← RETOUR</button
@@ -2777,10 +2785,10 @@
           ><span>CONTACT</span></button
         ></nav
       ></div
-    ><div class="modal contact-modal" id="contact"
+    ><div class="modal contact-modal" id="contact" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="contactDialogTitle"
       ><section class="panel"
         ><button class="close" type="button" aria-label="Fermer">×</button
-        ><h2>CONTACT</h2
+        ><h2 id="contactDialogTitle">CONTACT</h2
         ><div class="contact-actions"
           ><section class="save-site" aria-labelledby="saveSiteTitle"
             ><h3 id="saveSiteTitle">RETROUVER BALÈTI FACILEMENT</h3
@@ -2802,7 +2810,7 @@
                 >Partager le site</button
               ></div
             ><div
-              id="contactHelp"
+              id="contactHelp" role="status"
               class="status"
             ></div></section
           ><section
@@ -2811,15 +2819,15 @@
             ><h3 id="contactRegisterTitle">RESTER EN CONTACT</h3
             ><form id="contactForm" class="form contact-form"
               ><input
-                id="contactName"
+                id="contactName" aria-label="Prénom"
                 placeholder="Prénom"
                 maxlength="60"
                 required /><input
-                id="contactEmail"
+                id="contactEmail" aria-label="E-mail"
                 type="email"
                 placeholder="E-mail"
                 maxlength="254" /><input
-                id="contactPhone"
+                id="contactPhone" aria-label="Téléphone / WhatsApp"
                 type="tel"
                 placeholder="Téléphone / WhatsApp"
                 maxlength="40" /><p
@@ -2828,16 +2836,16 @@
                 les contacts de Balèti Sauvage pour être recontacté(e). Je peux
                 demander leur suppression à tout moment.</p
               ><button type="submit">ENREGISTRER MON CONTACT</button
-              ><div id="contactStatus" class="status"></div></form></section></div></section></div
-    ><div class="modal" id="baleti"
+              ><div id="contactStatus" role="status" class="status"></div></form></section></div></section></div
+    ><div class="modal" id="baleti" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="baletiDialogTitle"
       ><section class="panel"
         ><button class="close" type="button" aria-label="Fermer">×</button
-        ><h2>BALÈTI SAUVAGE</h2><div id="baletiText" class="big"></div
+        ><h2 id="baletiDialogTitle">BALÈTI SAUVAGE</h2><div id="baletiText" class="big"></div
         ><div id="next" class="big"></div></section></div
-    ><div class="modal" id="forum"
+    ><div class="modal" id="forum" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="forumDialogTitle"
       ><section class="panel"
         ><button class="close" type="button" aria-label="Fermer">×</button
-        ><h2>FORUM</h2
+        ><h2 id="forumDialogTitle">FORUM</h2
         ><div class="forum-content"
           ><p
             >Échangez autour des balètis ! Les discussions et leurs réponses
@@ -2849,14 +2857,14 @@
           ><div id="forumThreads"></div><h3>Écrire un message</h3
           ><form id="forumForm" class="form"
             ><input
-              id="forumNickname"
+              id="forumNickname" aria-label="Pseudo"
               placeholder="Pseudo"
               minlength="2"
               maxlength="32"
               required
               autocomplete="nickname"
             /><textarea
-              id="forumBody"
+              id="forumBody" aria-label="Message du forum"
               placeholder="Message"
               minlength="2"
               maxlength="800"
@@ -2873,21 +2881,21 @@
           ></div
         ></section
       ></div
-    ><div class="modal" id="photos"
+    ><div class="modal" id="photos" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="photosDialogTitle"
       ><section class="panel"
         ><button class="close" type="button" aria-label="Fermer">×</button
-        ><h2>PHOTOS</h2
+        ><h2 id="photosDialogTitle">PHOTOS</h2
         ><div id="photoYears" role="group" aria-label="Année des photos"></div
         ><div id="photoGallery" class="gallery"></div></section></div
-    ><div class="modal" id="videos"
+    ><div class="modal" id="videos" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="videosDialogTitle"
       ><section class="panel"
         ><button class="close" type="button" aria-label="Fermer">×</button
-        ><h2>VIDÉO</h2><div id="videoYears" role="group" aria-label="Année des vidéos"></div><div id="videoPlayer"></div
+        ><h2 id="videosDialogTitle">VIDÉO</h2><div id="videoYears" role="group" aria-label="Année des vidéos"></div><div id="videoPlayer"></div
         ><div id="videoGallery" class="gallery"></div></section></div
-    ><div class="modal" id="presentation"
+    ><div class="modal" id="presentation" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="presentationDialogTitle"
       ><section class="panel"
         ><button class="close" type="button" aria-label="Fermer">×</button
-        ><h2>PRÉSENTATION</h2
+        ><h2 id="presentationDialogTitle">PRÉSENTATION</h2
         ><p class="presentation-description" id="presentationText"
           >Découvrez l’esprit du Balèti Sauvage, les rencontres et les danses
           traditionnelles à Montpellier.</p
@@ -2899,18 +2907,18 @@
           ></div
         ></section
       ></div
-    ><div class="modal" id="map"
+    ><div class="modal" id="map" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="mapDialogTitle"
       ><section class="panel"
         ><button class="close" type="button" aria-label="Fermer">×</button
-        ><h2>CARTE</h2><div id="leaflet" class="map"></div></section></div
-    ><div class="modal" id="links"
+        ><h2 id="mapDialogTitle">CARTE</h2><div id="leaflet" class="map"></div></section></div
+    ><div class="modal" id="links" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="linksDialogTitle"
       ><section class="panel"
         ><button class="close" type="button" aria-label="Fermer">×</button
-        ><h2>LIENS</h2><div id="publicLinks" class="links"></div></section></div
-    ><div class="modal" id="messages"
+        ><h2 id="linksDialogTitle">LIENS</h2><div id="publicLinks" class="links"></div></section></div
+    ><div class="modal" id="messages" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="messagesDialogTitle"
       ><section class="panel"
         ><button class="close" type="button" aria-label="Fermer">×</button
-        ><h2>MESSAGE</h2
+        ><h2 id="messagesDialogTitle">MESSAGE</h2
         ><section id="expressArea" class="express-area"
           ><h3 class="message-send-heading">ENVOI EXPRESS</h3
           ><p id="expressIntro"
@@ -2918,7 +2926,7 @@
             fois sur cet appareil.</p
           ><form id="expressIdentify"
             ><input
-              id="expressContact"
+              id="expressContact" aria-label="E-mail ou téléphone enregistré"
               placeholder="E-mail ou téléphone enregistré"
               autocomplete="username"
               required
@@ -2926,18 +2934,18 @@
           ><form id="expressUpload" hidden
             ><p id="expressWelcome"></p
             ><input
-              id="expressFile"
+              id="expressFile" aria-label="Fichier à envoyer"
               type="file"
               required
               accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.txt,.mp4,.mov,.webm"
             /><textarea
-              id="expressText"
+              id="expressText" aria-label="Petit mot (facultatif)"
               maxlength="1200"
               placeholder="Petit mot (facultatif)"
             ></textarea
             ><button type="submit">ENVOYER LE FICHIER</button
             ><progress
-              id="expressProgress"
+              id="expressProgress" aria-label="Progression de l’envoi"
               max="100"
               value="0"
               hidden
@@ -2950,7 +2958,7 @@
         ><h3 class="message-send-heading">ENVOI CLASSIQUE</h3
         ><form id="messageForm" class="form"
           ><input
-            id="name"
+            id="name" aria-label="Prénom"
             placeholder="Prénom"
             maxlength="60"
             required
@@ -2960,13 +2968,14 @@
             aria-label="E-mail ou numéro de téléphone (facultatif)"
             maxlength="254"
           /><textarea
-            id="text"
+            id="text" aria-label="Message"
             placeholder="Message"
             maxlength="1200"
             required
           ></textarea
           ><input
             id="website"
+            aria-hidden="true"
             tabindex="-1"
             autocomplete="off"
             style="position: absolute; left: -9999px"
@@ -2982,13 +2991,13 @@
               max</small
             ></label
           ><button type="submit">ENVOYER</button></form
-        ><div id="status" class="status"></div></section></div
-    ><div class="modal" id="papers"
+        ><div id="status" role="status" class="status"></div></section></div
+    ><div class="modal" id="papers" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="papersDialogTitle"
       ><section class="panel"
         ><button class="close" type="button" aria-label="Fermer">×</button
-        ><h2>PAPIERS</h2><div id="papersContent" class="links"></div
-        ><div id="paperStatus" class="status"></div></section></div
-    ><div class="lightbox" id="photoLightbox"
+        ><h2 id="papersDialogTitle">PAPIERS</h2><div id="papersContent" class="links"></div
+        ><div id="paperStatus" role="status" class="status"></div></section></div
+    ><div class="lightbox" id="photoLightbox" role="dialog" aria-modal="true" tabindex="-1" aria-label="Aperçu de la photo"
       ><button class="lightbox-close" aria-label="Fermer">×</button
       ><button class="lightbox-prev" aria-label="Photo précédente">‹</button
       ><img id="lightboxImage" alt="" /><button
@@ -3379,9 +3388,46 @@
           $("#map").classList.contains("open")
         );
       }
-      function open(id) {
+      // Focus is updated only when an overlay opens/closes or Tab is pressed.
+      const dialogLayers = [...document.querySelectorAll(".modal,#menuScreen,#photoLightbox")],
+        dialogOpeners = new WeakMap(),
+        dialogHome = document.querySelector(".home");
+      let activeDialog = null;
+      function currentDialog() {
+        return $("#photoLightbox.open") || $(".modal.open") || $("#menuScreen.open");
+      }
+      function focusableInDialog(el) {
+        return el && el.isConnected && !el.closest("[inert],[hidden]") &&
+          el.getClientRects().length && getComputedStyle(el).visibility !== "hidden" &&
+          !el.matches(":disabled");
+      }
+      function dialogTabStops(dialog) {
+        return [...dialog.querySelectorAll("a[href],button,input,textarea,select,summary,iframe,video[controls],audio[controls],[contenteditable=true],[tabindex]")]
+          .filter(el => el.tabIndex >= 0 && focusableInDialog(el));
+      }
+      function syncDialogFocus(preferred, fallback) {
+        const next = currentDialog();
+        if (next === activeDialog) return;
+        activeDialog = next;
+        dialogHome.inert = !!next;
+        for (const layer of dialogLayers) layer.inert = !!next && layer !== next;
+        const target = focusableInDialog(preferred) && (!next || next.contains(preferred))
+          ? preferred
+          : focusableInDialog(fallback) && next?.contains(fallback)
+            ? fallback
+            : next
+              ? next.querySelector(".close,.lightbox-close,.menu-back") || next
+              : $("#openMenu");
+        target?.focus({ preventScroll: true });
+      }
+      function showDialog(dialog, opener = document.activeElement) {
+        if (!dialog.classList.contains("open")) dialogOpeners.set(dialog, opener);
+        dialog.classList.add("open");
+        syncDialogFocus();
+      }
+      function open(id, opener = document.activeElement) {
         noveltyOpen(id);
-        document.getElementById(id).classList.add("open");
+        showDialog(document.getElementById(id), opener);
         if (id === "photos") {
           resetPhotoYear();
           renderPhotoGallery();
@@ -3607,7 +3653,7 @@
           requestAnimationFrame(() => c.classList.add("go")),
         );
         setTimeout(() => {
-          open("baleti");
+          open("baleti", b);
           c.remove();
           baletiAnimating = false;
         }, 520);
@@ -3624,21 +3670,26 @@
               (target === "photos" || target === "videos")
             )
               presentation.classList.remove("open");
-            target === "baleti" ? openBaleti(b) : open(target);
+            target === "baleti" ? openBaleti(b) : open(target, b);
           }),
       );
       const menuScreen = document.getElementById("menuScreen"),
         openMenu = document.getElementById("openMenu"),
         menuBack = document.getElementById("menuBack");
       if (openMenu)
-        openMenu.onclick = () =>
-          menuScreen.classList.add("menu-images-ready", "open");
-      if (menuBack)
-        menuBack.onclick = () => menuScreen.classList.remove("open");
+        openMenu.onclick = () => {
+          menuScreen.classList.add("menu-images-ready");
+          showDialog(menuScreen, openMenu);
+        };
+      function closeMenu() {
+        menuScreen.classList.remove("open");
+        syncDialogFocus(openMenu);
+      }
+      if (menuBack) menuBack.onclick = closeMenu;
       const contactModal = document.getElementById("contact"),
         openContact = document.getElementById("openContact");
       if (openContact)
-        openContact.onclick = () => contactModal.classList.add("open");
+        openContact.onclick = () => showDialog(contactModal, openContact);
       const shareSite = document.getElementById("shareSite"),
         favoriteSite = document.getElementById("favoriteSite"),
         installSite = document.getElementById("installSite"),
@@ -3748,6 +3799,9 @@
         modal.classList.remove("open");
         if (menuModalIds.has(modal.id))
           menuScreen.classList.add("menu-images-ready", "open");
+        const fallback = ["photos", "videos"].includes(modal.id)
+          ? menuScreen.querySelector('[data-open="presentation"]') : null;
+        syncDialogFocus(dialogOpeners.get(modal), fallback);
       }
       document
         .querySelectorAll(".close")
@@ -3758,7 +3812,7 @@
             if (e.target === m) closeToMenu(m);
           }),
       );
-      function showPhoto(i) {
+      function showPhoto(i, opener = document.activeElement) {
         if (!lightboxPhotos.length) return;
         photoIndex = (i + lightboxPhotos.length) % lightboxPhotos.length;
         let p = lightboxPhotos[photoIndex];
@@ -3766,11 +3820,12 @@
         $("#lightboxImage").alt = p.titre || "Photo";
         $("#lightboxCaption").innerHTML =
           esc(p.titre || "") + (p.credit ? " · © " + esc(p.credit) : "");
-        $("#photoLightbox").classList.add("open");
+        showDialog($("#photoLightbox"), opener);
       }
       function closePhoto() {
         $("#photoLightbox").classList.remove("open");
         $("#lightboxImage").src = "";
+        syncDialogFocus(dialogOpeners.get($("#photoLightbox")));
       }
       $(".lightbox-close").onclick = closePhoto;
       $(".lightbox-prev").onclick = (e) => {
@@ -3785,14 +3840,25 @@
         if (e.target === $("#photoLightbox")) closePhoto();
       };
       document.addEventListener("keydown", (e) => {
-        if ($("#photoLightbox").classList.contains("open")) {
-          if (e.key === "Escape") closePhoto();
+        const dialog = activeDialog;
+        if (!dialog) return;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          if (dialog.id === "photoLightbox") closePhoto();
+          else if (dialog === menuScreen) closeMenu();
+          else closeToMenu(dialog);
+        } else if (e.key === "Tab") {
+          const stops = dialogTabStops(dialog), first = stops[0], last = stops.at(-1),
+            focused = document.activeElement;
+          if (!first || !dialog.contains(focused) || focused === dialog ||
+              (e.shiftKey ? focused === first : focused === last)) {
+            e.preventDefault();
+            (e.shiftKey ? last || dialog : first || dialog).focus({ preventScroll: true });
+          }
+        } else if (dialog.id === "photoLightbox") {
           if (e.key === "ArrowLeft") showPhoto(photoIndex - 1);
           if (e.key === "ArrowRight") showPhoto(photoIndex + 1);
-        } else if (e.key === "Escape")
-          document
-            .querySelectorAll(".modal.open")
-            .forEach((m) => closeToMenu(m));
+        }
       });
       function downloadPaper(url, name) {
         const st = $("#paperStatus");
@@ -4113,7 +4179,7 @@
           (b) =>
             (b.onclick = () => {
               lightboxPhotos = visiblePhotos.slice();
-              showPhoto(+b.dataset.photo);
+              showPhoto(+b.dataset.photo, b);
             }),
         );
       }
@@ -4187,7 +4253,8 @@
               $("#videoPlayer").innerHTML =
                 '<iframe class="player" src="https://www.youtube-nocookie.com/embed/' +
                 esc(v.youtubeId) +
-                '?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe><p class="video-title">' +
+                '?autoplay=1" title="' + esc(v.titre || "Vidéo YouTube") +
+                '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe><p class="video-title">' +
                 esc(v.titre || "") +
                 "</p>";
             }),
@@ -4628,8 +4695,8 @@
           posts = p;
           draw();
         }
-        function enter() {
-          document.querySelector('#menuScreen [data-open="forum"]').click();
+        function enter(e) {
+          open("forum", e.currentTarget);
           el("forumRefresh").click();
         }
         el("homeForumOpen").onclick = enter;
