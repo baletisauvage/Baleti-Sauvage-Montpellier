@@ -1,0 +1,30 @@
+name: Audit contact trash (isolated)
+on:
+  push:
+    branches: [audit/contact-trash-20261231]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          npm install --no-save --ignore-scripts playwright@1.58.2
+          if command -v google-chrome; then
+            echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Public homepage unchanged
+        run: git diff --exit-code HEAD^ HEAD -- index.html
+      - name: Contact workflow, security and mobile browser
+        env:
+          RUN_BROWSER_TESTS: '1'
+        run: node --test contact-trash.test.cjs contact-consent.test.cjs message-trash.test.cjs inbox-correspondence.test.cjs admin-access.test.cjs

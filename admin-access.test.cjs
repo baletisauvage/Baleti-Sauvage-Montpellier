@@ -45,13 +45,13 @@ async function setup(t){
 test("Administration : protection des routes privées et connexion atomique",async t=>{
   const f=await setup(t);
   const rows=()=>f.db.prepare("SELECT failures,first_failure,last_failure FROM admin_login_rate").all();
-  await t.test("52 routes protégées : absence, format invalide, faux cookie, session expirée",async()=>{
+  await t.test("56 routes protégées : absence, format invalide, faux cookie, session expirée",async()=>{
     const source=readFileSync(__dirname+"/worker.js","utf8");
     const start=source.indexOf('if (!(await auth(request, env)))\n        return apiError(json, "Non autoris');
     assert(start>=0,"Garde globale non retrouvée");
     const routes=[...source.slice(start).matchAll(/p === "(\/api\/[^"]+)"\s*&&\s*request.method === "(GET|POST)"/g)].map(m=>[m[1],m[2]]);
     routes.push(["/api/published/admin/file","GET"]);
-    assert.equal(routes.length,52);
+    assert.equal(routes.length,56);
     const expired="a".repeat(64),now=Math.floor(Date.now()/1000);
     f.db.prepare("INSERT INTO admin_sessions VALUES(?,?,?)").run(createHash("sha256").update(expired).digest("hex"),now-1,now-300);
     let n=0;
@@ -60,7 +60,7 @@ test("Administration : protection des routes privées et connexion atomique",asy
         const r=await f.req(path,{method,cookie});assert.equal(r.status,401,method+" "+path);n++;
       }
     }
-    assert.equal(n,208);
+    assert.equal(n,224);
   });
   await t.test("Requêtes invalides et origine externe ne consomment pas le quota",async()=>{
     assert.equal((await f.req("/api/login",{method:"POST",raw:"!"})).status,400);
