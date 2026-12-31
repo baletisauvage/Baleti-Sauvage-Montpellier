@@ -38,6 +38,32 @@ test("Composition : destinataires uniques, objet, personnalisation, départ indi
   const out=await w.baletiSendGroup(base,{body:"Bonjour {prénom},\nRendez-vous",subject:"Balèti",files:[new File(["x"],"test.txt")],total:1,theme:"default"},["a@example.invalid","b@example.invalid","c@example.invalid"],new Map([["a@example.invalid","Alice"]]),()=>{});
   assert.equal(out.length,2);assert.equal(out[1].uncertain,true);assert.equal(sent[0].body,"Bonjour Alice,\nRendez-vous");assert.equal(sent[1].body,"Bonjour,\nRendez-vous");assert.equal(sent[0].subject,"Balèti");assert.equal(sent[0].files,1);
 });
+test("Destinataires : une adresse par ligne, prénoms modifiables et doublons sûrs",()=>{
+  const w=ui(),rows=[{email:"ALICE@example.invalid",name:"Alice"},{email:"bob@example.invalid",name:""},{email:"alice@example.invalid",name:"Alice"},{}];
+  const r=w.baletiRecipientRows(rows);
+  assert.deepEqual(clone(r.list),["alice@example.invalid","bob@example.invalid"]);
+  assert.equal(r.names.get("alice@example.invalid"),"Alice");
+  assert.equal(r.names.get("bob@example.invalid"),"");
+  assert.equal(r.duplicates,1);
+  assert.equal(w.baletiPersonalBody("Bonjour {prénom},",""),"Bonjour,");
+  assert.throws(()=>w.baletiRecipientRows([...rows,{email:"alice@example.invalid",name:"Autre"}]),/Deux prénoms/);
+  assert.throws(()=>w.baletiRecipientRows([{name:"Alice"}]),/Renseigne/);
+  assert.throws(()=>w.baletiRecipientRows([{email:"a@example.invalid,b@example.invalid"}]),/Une seule adresse/);
+  assert.throws(()=>w.baletiRecipientRows([{email:"a@example.invalid,a@example.invalid"}]),/Une seule adresse/);
+  assert.throws(()=>w.baletiRecipientRows([{email:"invalide"}]),/Adresse invalide/);
+  assert.throws(()=>w.baletiRecipientRows([{}]),/au moins une adresse/);
+  assert.throws(()=>w.baletiRecipientRows(Array.from({length:26},(_,i)=>({email:i+"@example.invalid"}))),/25 destinataires/);
+});
+test("Contacts : rapprochement par email, recherche sans accent et collage multiple",()=>{
+  const w=ui(),d=w.baletiRecipientDirectory([{email:"ELODIE@example.invalid",name:"Élodie"}],[{email:"elodie@example.invalid",name:"Autre"},{email:"second@example.invalid",name:"Élodie"},{email:"bad",name:"Invalide"}]);
+  assert.equal(d.size,2);assert.equal(d.get("elodie@example.invalid"),"Élodie");
+  assert.equal(w.baletiFindRecipients(d,"elodie").length,2);
+  assert.equal(w.baletiFindRecipients(d,"second@")[0].email,"second@example.invalid");
+  assert.equal(w.baletiFindRecipients(d,"elodie",new Set(["elodie@example.invalid"]))[0].email,"second@example.invalid");
+  assert.deepEqual(clone(w.baletiPastedRecipients("ELODIE@example.invalid; new@example.invalid, new@example.invalid",[{email:"elodie@example.invalid"}])),["new@example.invalid"]);
+  assert.throws(()=>w.baletiPastedRecipients("new@example.invalid;bad",[]),/Adresse invalide/);
+  assert.throws(()=>w.baletiPastedRecipients("new@example.invalid",Array.from({length:25},(_,i)=>({email:i+"@example.invalid"}))),/25 destinataires/);
+});
 test("Historique D1 privé, objet RFC 2047, refus doublons et contacts sans consentement",async()=>{
   const sql=new DatabaseSync(":memory:");class Q{
     constructor(q,args=[]){this.q=q;this.args=args;}bind(...a){return new Q(this.q,a);}
@@ -81,7 +107,7 @@ test("Historique D1 privé, objet RFC 2047, refus doublons et contacts sans cons
 test("Les pages d’administration compilent et les commandes principales sont présentes",()=>{
   for(const name of ["admin-messages.html","admin-contacts.html"]){
     const src=fs.readFileSync(name,"utf8");for(const m of src.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script\s*>/g))assert.doesNotThrow(()=>new Function(m[1]));
-    assert.match(src,/admin-gmail\.js\?v=inbox-1/);
+    assert.match(src,/admin-gmail\.js\?v=recipients-1/);
     assert.match(src,/baletiOpenComposer/);
   }
   const src=fs.readFileSync("admin-messages.html","utf8");assert.match(src,/id="inboxSort"/);assert.match(src,/data-inbox="new"/);assert.match(src,/id="sentView"/);assert.match(src,/id="bulkMail"/);assert.match(src,/localStorage\.setItem\("baleti-inbox-sort"/);
@@ -124,12 +150,18 @@ test("Chromium : liste compacte, tri mémorisé, nouveau message, envoi groupé 
     await page.reload();await page.locator(".msg").first().waitFor();assert.equal(await page.locator("#inboxSort").inputValue(),"recent");
     await page.locator('#selectAllMessages').check();await page.locator("#bulkMail").click();
     await page.locator("#baletiComposer").waitFor();
-    assert.equal((await page.locator("[data-compose-to]").inputValue()).split("\n").length,3);
-    await page.locator("[data-compose-to]").fill("elodie@example.invalid, camille@example.invalid");
+    assert.equal(await page.locator("[data-recipient-email]").count(),3);
+    await page.locator("[data-recipient-row]").filter({has:page.locator('input[data-recipient-email]')}).evaluateAll(rows=>{
+      const row=rows.find(r=>r.querySelector("[data-recipient-email]").value==="martin@example.invalid");row.querySelector("[data-recipient-remove]").click();
+    });
+    const camille=page.locator("[data-recipient-row]").filter({has:page.locator('input[data-recipient-email]')});
+    const names=await camille.locator("[data-recipient-name]").evaluateAll(inputs=>inputs.map(i=>i.value));
+    await camille.locator("[data-recipient-name]").nth(names.indexOf("Élodie")).fill("Lodie");
     await page.locator("#baletiComposer textarea[aria-label='Message']").fill("Bonjour {prénom}, test");
     await page.locator("#baletiComposer [data-channel='gmail']").click();
     await page.getByText("2 sur 2 envoi(s) confirmé(s).",{exact:true}).waitFor();assert.equal(sent.length,2);
-    assert(sent[0].includes("elodie@example.invalid"));assert(!sent[0].includes("camille@example.invalid"));assert(sent[1].includes("camille@example.invalid"));
+    const e=sent.find(s=>s.includes("elodie@example.invalid")),c=sent.find(s=>s.includes("camille@example.invalid"));
+    assert(e&&c);assert(!e.includes("camille@example.invalid"));assert(!c.includes("elodie@example.invalid"));assert(e.includes("Bonjour Lodie, test"));assert(c.includes("Bonjour Camille, test"));
     await page.locator("[data-compose-close]").click();await page.locator('[data-mail-view="sent"]').click();
     await page.locator(".sent-row").first().click();await page.getByText("Message test",{exact:true}).waitFor();
   }finally{await browser.close();}
