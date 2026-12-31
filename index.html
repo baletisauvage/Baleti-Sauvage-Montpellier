@@ -5453,6 +5453,24 @@
         });
         sync();
       })();
+    </script><script>
+      // Charger les vœux uniquement pendant la première semaine de 2027 (heure de Montpellier).
+      (() => {
+        const active = () => Date.now() >= 1798758000000 && Date.now() < 1799362800000;
+        if (!active()) return;
+        try { if (localStorage.getItem('baleti-voeux-2027-v1')) return; } catch (_) {}
+        try { if (sessionStorage.getItem('baleti-voeux-2027-v1')) return; } catch (_) {}
+        const later = () => setTimeout(() => {
+          if (!active() || document.visibilityState !== 'visible' || document.querySelector('#menuScreen.open,.modal.open,#photoLightbox.open')) return;
+          const script = document.createElement('script');
+          script.src = 'voeux-2027.js';
+          script.async = true;
+          script.fetchPriority = 'low';
+          document.head.append(script);
+        }, 1200);
+        if (document.readyState === 'complete') later();
+        else window.addEventListener('load', later, {once:true});
+      })();
     </script></body
   ></html
 >

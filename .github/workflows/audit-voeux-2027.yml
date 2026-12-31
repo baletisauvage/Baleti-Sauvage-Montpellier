@@ -1,0 +1,32 @@
+name: Audit vœux 2027 (isolated)
+on:
+  push:
+    branches: [audit/voeux-2027-20261231]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          npm install --no-save --ignore-scripts playwright@1.58.2
+          if command -v google-chrome; then
+            echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Save homepage baseline
+        run: git show HEAD^:index.html > /tmp/voeux-before.html
+      - name: Browser and public homepage regression
+        env:
+          RUN_BROWSER_TESTS: '1'
+          RUN_MOBILE_ACCESSIBILITY_TESTS: '1'
+          MOBILE_BASELINE: /tmp/voeux-before.html
+        run: node --test --test-concurrency=2 voeux-2027.test.cjs public-accessibility.test.cjs
