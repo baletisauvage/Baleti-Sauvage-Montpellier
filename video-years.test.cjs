@@ -135,7 +135,7 @@ test("Chromium : galeries publiques et administratives, années, lecture et modi
   let browser;
   try {
     browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
-    const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block"});
+    const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:"block"});
     const errors=[], mediaRequests=[];
     await context.route("**/*",async route=>{
       const r=route.request(), u=new URL(r.url());
@@ -200,26 +200,61 @@ test("Chromium : galeries publiques et administratives, années, lecture et modi
       await waitTitles("#list details summary strong",["Publication message","MP4 ancien","YouTube ancien"]);
       assert.equal(await page.locator("#list .published-media-card video").getAttribute("src"),null);
       const mp4=page.locator("#list details").filter({hasText:"MP4 ancien"});
+      const nav=page.locator(".ba-bottom");
+      assert(await nav.isVisible(),"La navigation reste disponible hors édition");
       await mp4.locator("summary").click();
+      // Trace du pointeur et du focus pour distinguer un clic perdu d'un
+      // rejet serveur. Le cas forcé place Enregistrer dans la zone basse.
+      await page.evaluate(()=>{
+        window.__videoInputTrace=[];
+        for(const type of ["pointerdown","pointerup","click","focusin","focusout"]){
+          document.addEventListener(type,e=>{
+            if(window.__videoInputTrace.length>=40)return;
+            const target=e.target;
+            window.__videoInputTrace.push({type,tag:target.tagName,save:target.hasAttribute?.("data-save"),nav:!!target.closest?.(".ba-bottom"),navVisible:getComputedStyle(document.querySelector(".ba-bottom")).display!=="none"});
+          },true);
+        }
+      });
+      const editingNavHidden=!(await nav.isVisible());
       await mp4.locator("[data-k=dateVideo]").fill(date(2,"16"));
       await mp4.locator("[data-k=titre]").fill("MP4 déplacé");
-      await mp4.locator("[data-save]").click();
+      const save=mp4.locator("[data-save]");
+      await save.evaluate(b=>b.scrollIntoView({block:"end",behavior:"instant"}));
+      const position=await save.boundingBox();
+      assert(position.y+position.height/2>844-64,"Le bouton se trouve dans la zone basse de l'écran");
+      await save.click();
+      try{
+        await page.waitForFunction(()=>document.querySelector("#msg")?.textContent==="Vidéo enregistrée.",null,{timeout:5000});
+      }catch(error){
+        console.log("Diagnostic clic mobile",JSON.stringify({position,editingNavHidden,trace:await page.evaluate(()=>window.__videoInputTrace),message:await page.locator("#msg").textContent()}));
+        throw error;
+      }
+      assert(editingNavHidden,"La navigation ne doit pas recouvrir les actions pendant l'édition");
       await waitTitles("#list details summary strong",["MP4 déplacé","Vidéo masquée"]);
+      assert(await nav.isVisible(),"La navigation revient après l'enregistrement");
       assert.equal(f.videos().find(v=>v.fichier===old).dateVideo,date(2,"16"));
       assert.equal(f.videos().find(v=>v.youtubeId==="BBBBBBBBBBB").titre,"YouTube ancien");
       await pick(year(1),true);
       await waitTitles("#list details summary strong",["Publication message","YouTube ancien"]);
       const published=page.locator("#list .published-media-card");
-      await published.locator("summary").click();
+      await published.locator("summary").tap();
+      assert(!(await nav.isVisible()),"La navigation ne recouvre pas non plus une publication");
       await published.locator("input[type=date]").fill(date(3));
-      await published.locator("button[type=submit]").click();
+      const publishedSave=published.locator("button[type=submit]");
+      await publishedSave.evaluate(b=>b.scrollIntoView({block:"end",behavior:"instant"}));
+      await publishedSave.tap();
       await waitTitles("#list details summary strong",["Publication message"]);
+      assert(await nav.isVisible(),"Navigation rétablie après la publication");
       assert.equal(f.d.prepare("SELECT date_media FROM published_attachments WHERE id=?").get(id).date_media,date(3));
       await pick(year(1),true);
       await waitTitles("#list details summary strong",["YouTube ancien"]);
       const yt=page.locator("#list details").filter({hasText:"YouTube ancien"});
-      await yt.locator("summary").click();
-      await yt.locator("[data-del]").click();
+      await yt.locator("summary").tap();
+      assert(!(await nav.isVisible()));
+      await yt.locator("summary").tap();
+      assert(await nav.isVisible(),"Fermer la fiche rétablit la navigation sans enregistrer");
+      await yt.locator("summary").tap();
+      await yt.locator("[data-del]").tap();
       await page.locator("dialog [value=yes]").click();
       await page.waitForFunction(()=>document.querySelector("#msg").textContent.includes("retirée"));
       assert(!f.videos().some(v=>v.youtubeId==="BBBBBBBBBBB"));

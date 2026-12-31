@@ -1,0 +1,40 @@
+name: Audit video mobile save (isolated)
+on:
+  push:
+    branches: [audit/video-save-20261231]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          npm install --no-save --ignore-scripts playwright@1.58.2
+          if command -v google-chrome; then
+            echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Public homepage and Worker unchanged
+        run: git diff --exit-code HEAD^ HEAD -- index.html worker.js worker/
+      - name: Reproduce focus transition on old version (fixtures only)
+        continue-on-error: true
+        env:
+          RUN_BROWSER_TESTS: '1'
+        run: |
+          git worktree add ../video-baseline 7070802fd098454a730aeed86483c34388e6b167
+          cp video-years.test.cjs ../video-baseline/video-years.test.cjs
+          ln -s "$PWD/node_modules" ../video-baseline/node_modules
+          cd ../video-baseline
+          node --test video-years.test.cjs
+      - name: Mobile video edit and media regressions
+        env:
+          RUN_BROWSER_TESTS: '1'
+        run: node --test --test-concurrency=2 video-years.test.cjs photo-trash.test.cjs published-privacy.test.cjs admin-access.test.cjs
