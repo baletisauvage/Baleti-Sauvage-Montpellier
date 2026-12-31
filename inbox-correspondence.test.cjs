@@ -107,7 +107,7 @@ test("Historique D1 privé, objet RFC 2047, refus doublons et contacts sans cons
 test("Les pages d’administration compilent et les commandes principales sont présentes",()=>{
   for(const name of ["admin-messages.html","admin-contacts.html"]){
     const src=fs.readFileSync(name,"utf8");for(const m of src.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script\s*>/g))assert.doesNotThrow(()=>new Function(m[1]));
-    assert.match(src,/admin-gmail\.js\?v=recipients-1/);
+    assert.match(src,/admin-gmail\.js\?v=mail-compat-1/);
     assert.match(src,/baletiOpenComposer/);
   }
   const src=fs.readFileSync("admin-messages.html","utf8");assert.match(src,/id="inboxSort"/);assert.match(src,/data-inbox="new"/);assert.match(src,/id="sentView"/);assert.match(src,/id="bulkMail"/);assert.match(src,/localStorage\.setItem\("baleti-inbox-sort"/);

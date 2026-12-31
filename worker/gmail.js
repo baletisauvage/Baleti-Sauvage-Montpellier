@@ -157,7 +157,7 @@ async function readMessage(request) {
     files.reduce((total, f) => total + f.size, 0) > DIRECT_MAX)
     throw failure(413, "Maximum 5 pièces jointes non vides et 20 Mio en envoi direct.");
   const theme=data.get("theme"), background=data.get("background");
-  if (theme !== null && !["default","custom","none"].includes(theme) ||
+  if (theme !== null && !["default","site","banner","custom","none"].includes(theme) ||
       theme==="custom" && (!background || typeof background.arrayBuffer!=="function" || background.type!=="image/jpeg" || !background.size || background.size>MAX_BACKGROUND) ||
       theme!=="custom" && background!==null)
     throw failure(400,"Apparence du mail invalide.");
@@ -177,14 +177,18 @@ const randomId=()=>crypto.randomUUID().replace(/-/g,"");
 function messageParts(message) {
   const plain=textPart("text/plain",message.body+(message.appearance?"\n\n"+SITE_URL:""));
   if(!message.appearance)return plain;
-  const alt="baleti_alt_"+randomId(),rel="baleti_rel_"+randomId();
-  const ids={favicon:randomId()+"@baleti",background:randomId()+"@baleti"};
-  const inlineImage=(type,name,id,base64)=>["--"+rel,"Content-Type: "+type,"Content-Disposition: inline; filename=\""+name+"\"","Content-ID: <"+id+">","Content-Transfer-Encoding: base64","",fold(base64)];
-  return ['Content-Type: multipart/alternative; boundary="'+alt+'"',"","--"+alt,...plain,"--"+alt,
-    'Content-Type: multipart/related; boundary="'+rel+'"; type="text/html"',"","--"+rel,...textPart("text/html",htmlMessage(message,ids)),
-    ...inlineImage("image/png","baleti-favicon.png",ids.favicon,message.appearance.favicon),
-    ...(message.appearance.background?inlineImage("image/jpeg","baleti-fond.jpg",ids.background,message.appearance.background):[]),
-    "--"+rel+"--","--"+alt+"--"];
+  const alt="baleti_alt_"+randomId();
+  const ids={background:randomId()+"@baletisauvage.github.io"};
+  const html=textPart("text/html",htmlMessage(message,ids));
+  // Standard designs use the site's existing public image URLs. With no
+  // explicit files, the message has exactly two text alternatives and no
+  // MIME image parts for webmail to expose as attachments.
+  const parts=['Content-Type: multipart/alternative; boundary="'+alt+'"',"","--"+alt,...plain,"--"+alt];
+  if(!message.appearance.background)return [...parts,...html,"--"+alt+"--"];
+  const rel="baleti_rel_"+randomId();
+  return [...parts,'Content-Type: multipart/related; boundary="'+rel+'"; type="text/html"',"","--"+rel,...html,
+    "--"+rel,"Content-Type: image/jpeg","Content-Disposition: inline",
+    "Content-ID: <"+ids.background+">","Content-Transfer-Encoding: base64","",fold(message.appearance.background),"--"+rel+"--","--"+alt+"--"];
 }
 // RFC 2047: fold encoded UTF-8 words at character boundaries.
 function subjectHeader(subject) {

@@ -134,7 +134,8 @@ test("Gmail 50 Mio : parcours complet avec B2, Google et D1 simulés",async t=>{
       assert.equal(r.status,200);
       assert.match(mail,/Content-Type: multipart\/mixed/);
       assert(mail.length>20*M && mail.length<35*M);
-      assert.match(mail,/multipart\/alternative/);assert.match(mail,/multipart\/related/);
+      assert.match(mail,/multipart\/alternative/);assert.doesNotMatch(mail,/multipart\/related/);
+      assert.doesNotMatch(mail,/Content-Type: image\//);
       assert(!calls.some(u=>u.includes("b2")));
       assert.equal(calls.filter(u=>u===googleSend).length,1);
       mail="";

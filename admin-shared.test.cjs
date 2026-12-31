@@ -52,7 +52,8 @@ test("Correspondance : détection des coordonnées et rendu sécurisé des bouto
   const html = box('<img src=x onerror=alert(1)>','a"b@example.invalid','+33600000000');
   assert.match(html,/&lt;img src=x onerror=alert\(1\)&gt;/);
   assert(!html.includes("<img src=x onerror="));
-  assert.equal((html.match(/<img\b/g)||[]).length,1);
+  assert.equal((html.match(/<img\b/g)||[]).length,2);
+  assert.match(html,/data-gmail-preview-banner hidden/);
   assert.match(html,/assets\/icon-180\.png/);
   assert.match(html,/data-to="a&quot;b@example.invalid"/);
   assert.match(html,/50 Mio/);
@@ -136,7 +137,7 @@ test("Les onze pages chargent les ressources communes versionnées et les script
       if(!/\bsrc\s*=|type\s*=\s*["']module/i.test(s[1]))new vm.Script(s[2],{filename:file});
     }
     if(["admin-contacts.html","admin-messages.html"].includes(file)){
-      assert(html.includes('src="admin-gmail.js?v=recipients-1"'),file);
+      assert(html.includes('src="admin-gmail.js?v=mail-compat-1"'),file);
       assert(!html.includes(".reply-panel {"),file);
     }
   }

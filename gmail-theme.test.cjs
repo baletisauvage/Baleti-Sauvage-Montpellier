@@ -17,7 +17,7 @@ test('Apparence Gmail : accès privé, MIME HTML et texte, fond global et ponctu
   class Q {constructor(q,args=[]){this.q=q;this.args=args;}bind(...args){return new Q(this.q,args);}async first(){return db.prepare(this.q).get(...this.args)||null;}async all(){return {results:db.prepare(this.q).all(...this.args)};}async run(){return {meta:{changes:Number(db.prepare(this.q).run(...this.args).changes)}};}}
   const DB={prepare:q=>new Q(q),async batch(qs){db.exec('BEGIN');try{let rs=[];for(const q of qs)rs.push(await q.run());db.exec('COMMIT');return rs;}catch(e){db.exec('ROLLBACK');throw e;}}};
   const env={DB,ADMIN_PASSWORD:'fake-local',GMAIL_PERSONAL_CLIENT_ID:'fake',GMAIL_PERSONAL_CLIENT_SECRET:'fake',GMAIL_PERSONAL_REFRESH_TOKEN:'fake',GMAIL_PERSONAL_ACCOUNT_SUB:'test-sub'};
-  const {default:worker}=await import('./worker.js');const {DEFAULT_BACKGROUND,FAVICON}=await import('./worker/gmail-theme-assets.js');
+  const {default:worker}=await import('./worker.js');const {DEFAULT_BACKGROUND}=await import('./worker/gmail-theme-assets.js');
   const old=global.fetch;let raw='',sent=0,cookie='';
   global.fetch=async (url,opt={})=>{
     if(url==='https://oauth2.googleapis.com/token')return Response.json({access_token:'fake',token_type:'Bearer'});
@@ -36,35 +36,48 @@ test('Apparence Gmail : accès privé, MIME HTML et texte, fond global et ponctu
       assert.equal((await worker.fetch(denied,env)).status,403);assert.equal(sent,0);
       const login=await post('/api/login',JSON.stringify({password:'fake-local'}),'application/json');assert.equal(login.status,200);cookie=login.headers.get('set-cookie').split(';')[0];
     });
-    await t.test('défaut : image du site intégrée, favicon, URL, texte échappé et MIME alternatif',async()=>{
+    await t.test('défaut : images publiques sans fichier joint, texte échappé et MIME alternatif',async()=>{
       const status=await get('/api/admin/gmail/theme');assert.equal(status.status,200);assert.equal((await status.json()).background,null);
       const r=await send('default',null,true);assert.equal(r.status,200);assert.match(raw,/^From: baletisauvage@gmail.com\r\n/);
       const plain=part(raw,'text/plain').bytes.toString(),rich=part(raw,'text/html').bytes.toString();
       assert.match(plain,/Bonjour <script>alert\(1\)<\/script>/);assert.match(plain,/https:\/\/baletisauvage\.github\.io\/Baleti-Sauvage-Montpellier\//);
       assert.match(rich,/&lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; é/);assert(!rich.includes('<script>'));assert.match(rich,/href="https:\/\/baletisauvage\.github\.io\/Baleti-Sauvage-Montpellier\/"/);
-      assert.match(rich,/background="cid:/);assert.match(rich,/rgba\(10,22,16,0\.58\)/);
-      assert.equal(part(raw,'image/jpeg').bytes.toString('base64'),DEFAULT_BACKGROUND);assert.equal(part(raw,'image/png').bytes.toString('base64'),FAVICON);assert.equal(FAVICON,fs.readFileSync('assets/icon-180.png').toString('base64'));
-      assert.match(rich,/width="84%"/);assert.match(rich,/font:17px\/1\.65 Georgia/);assert.match(rich,/width="44" height="44"/);assert.match(rich,/border-radius:50%/);assert.match(rich,/>Balèti Sauvage Montpellier<\/a>/);assert(!rich.includes('background-color:#f7f3e7'));
-      for(const type of ['image/jpeg','image/png']){const cid=part(raw,type).headers.match(/Content-ID: <([^>]+)>/)[1];assert(rich.includes('cid:'+cid));}
+      assert(rich.includes('background="'+origin+'/Baleti-Sauvage-Montpellier/assets/site-bg.jpg"'));assert.match(rich,/rgba\(10,22,16,0\.58\)/);
+      assert(rich.includes('src="'+origin+'/Baleti-Sauvage-Montpellier/assets/icon-180.png"'));assert(!rich.includes('cid:'));
+      assert.match(rich,/width="84%"/);assert.match(rich,/font:17px\/1\.65 Georgia/);assert.match(rich,/width="44" height="44"/);assert.match(rich,/border-radius:50%/);assert.match(rich,/>Balèti Sauvage Montpellier<\/a>/);
+      assert(!leaves(raw).some(p=>p.headers.includes('Content-Type: image/')));
       assert.equal(part(raw,'application/octet-stream').bytes.toString(),'témoin');
+      assert.equal((await send('default')).status,200);
+      assert.equal(leaves(raw).length,2);assert(!raw.includes('Content-Disposition: attachment'));assert(!raw.includes('multipart/mixed'));
+
     });
     await t.test('fond enregistré globalement, puis ponctuel, sans fuite publique',async()=>{
       const save=await post('/api/admin/gmail/theme',Buffer.from(custom,'base64'),'image/jpeg');assert.equal(save.status,200);assert.equal((await save.json()).background,custom);
       assert.equal((await (await get('/api/admin/gmail/theme')).json()).background,custom);
       const pub=await worker.fetch(new Request(base+'/api/public'),env);assert.equal(pub.status,200);assert(!(await pub.text()).includes(custom));
       assert.equal((await send('default')).status,200);assert.equal(part(raw,'image/jpeg').bytes.toString('base64'),custom);
+      const jpeg=part(raw,'image/jpeg');assert.match(jpeg.headers,/Content-Disposition: inline/);assert(!jpeg.headers.includes('filename='));
+      assert(part(raw,'text/html').bytes.toString().includes('cid:'+jpeg.headers.match(/Content-ID: <([^>]+)>/)[1]));
+      for(const mode of ['site','banner']){
+        assert.equal((await send(mode)).status,200);assert.equal(leaves(raw).length,2);
+        const html=part(raw,'text/html').bytes.toString();
+        assert(html.includes(origin+'/Baleti-Sauvage-Montpellier/assets/site-bg.jpg'));assert(!html.includes('cid:'));
+        if(mode==='banner'){assert(html.includes('<img src="'+origin+'/Baleti-Sauvage-Montpellier/assets/site-bg.jpg"'));assert(!html.includes('background="'));}
+        else assert(html.includes('background="'));
+      }
+
       assert.equal((await send('custom',Buffer.from(DEFAULT_BACKGROUND,'base64'))).status,200);assert.equal(part(raw,'image/jpeg').bytes.toString('base64'),DEFAULT_BACKGROUND);
       assert.equal((await (await get('/api/admin/gmail/theme')).json()).background,custom);
     });
     await t.test('sans fond conserve le favicon et le pied de mail ; rétablissement du défaut',async()=>{
-      assert.equal((await send('none')).status,200);assert(!leaves(raw).some(p=>p.headers.includes('image/jpeg')));assert.match(part(raw,'text/html').bytes.toString(),/favicon|cid:/);assert(part(raw,'image/png'));
+      assert.equal((await send('none')).status,200);assert.equal(leaves(raw).length,2);assert.match(part(raw,'text/html').bytes.toString(),/assets\/icon-180\.png/);
       assert.equal((await post('/api/admin/gmail/theme?reset=1')).status,200);
-      assert.equal((await send('default')).status,200);assert.equal(part(raw,'image/jpeg').bytes.toString('base64'),DEFAULT_BACKGROUND);
+      assert.equal((await send('default')).status,200);assert.equal(leaves(raw).length,2);assert(part(raw,'text/html').bytes.toString().includes('assets/site-bg.jpg'));
     });
     await t.test('refus des fichiers et modes invalides avant émission',async()=>{
       const n=sent;assert.equal((await post('/api/admin/gmail/theme',Buffer.from('x'),'image/jpeg')).status,400);
       assert.equal((await post('/api/admin/gmail/theme',new Uint8Array(256*1024+1),'image/jpeg')).status,413);
-      assert.equal((await send('unknown')).status,400);assert.equal((await send('custom',Buffer.from('x'))).status,400);assert.equal((await send('none',Buffer.from(custom,'base64'))).status,400);assert.equal(sent,n);
+      assert.equal((await send('unknown')).status,400);assert.equal((await send('custom',Buffer.from('x'))).status,400);assert.equal((await send('none',Buffer.from(custom,'base64'))).status,400);assert.equal((await send('banner',Buffer.from(custom,'base64'))).status,400);assert.equal((await send('site',Buffer.from(custom,'base64'))).status,400);assert.equal(sent,n);
     });
   }finally{global.fetch=old;db.close();}
 });
@@ -81,17 +94,22 @@ test("Aperçu DOM : mise en page, texte et contraste en mode sans fond",async()=
   const node=props=>({style:{},...props});
   const details=node({tagName:"DETAILS",open:true}),select=node({value:"default"}),file=node({files:[]}),preview=node({}),message=node({}),footer=node({}),notice=node({}),area=node({value:"Bonjour !",addEventListener(){}}),save=node({}),reset=node({});
   const nodes={"[data-gmail-appearance]":details,"[data-gmail-theme]":select,"[data-gmail-background]":file,"[data-gmail-preview]":preview,"[data-gmail-preview-text]":message,"[data-gmail-preview-link]":footer,"[data-gmail-theme-status]":notice,"textarea":area,"[data-gmail-save-theme]":save,"[data-gmail-reset-theme]":reset};
+  const banner=node({hidden:true});nodes["[data-gmail-preview-banner]"]=banner;
   const panel={querySelector:q=>nodes[q]},button={dataset:{channel:"gmail"},closest:()=>panel},root={querySelectorAll:()=>[button]};
   const window={};const ctx={window,fetch:async()=>Response.json({ok:true,background:null})};
   vm.runInNewContext(fs.readFileSync("admin-gmail.js","utf8"),ctx);
   window.baletiWireReplies(base,root);details.ontoggle();
   await new Promise(resolve=>setImmediate(resolve));
-  assert.match(preview.style.backgroundImage,/site-bg-light/);
+  assert.match(preview.style.backgroundImage,/site-bg\.jpg/);
   assert.equal(preview.style.backgroundColor,"#34463b");
   assert.equal(message.style.backgroundColor,"rgba(10,22,16,0.58)");
   assert.equal(message.textContent,"Bonjour !");
   assert.equal(footer.style.color,"#fff");
   assert.equal(footer.style.backgroundColor,"rgba(10,22,16,0.65)");
+  select.value="banner";select.onchange();
+  assert.equal(banner.hidden,false);assert.equal(preview.style.backgroundImage,"none");
+  select.value="site";select.onchange();
+  assert.equal(banner.hidden,true);assert.match(preview.style.backgroundImage,/site-bg\.jpg/);
   select.value="none";select.onchange();
   assert.equal(preview.style.backgroundImage,"none");
   assert.equal(preview.style.backgroundColor,"#e9e2d0");
@@ -114,7 +132,7 @@ test('Chromium : un clic réel et aperçu facultatif, choix ponctuel et fond hab
         else themeGets++;
         return r.fulfill({json:{ok:true,background:stored}});
       }
-      if(u.pathname.endsWith('/assets/site-bg-light.webp'))return r.fulfill({contentType:'image/webp',body:fs.readFileSync('assets/site-bg-light.webp')});
+      if(u.pathname.endsWith('/assets/site-bg.jpg'))return r.fulfill({contentType:'image/jpeg',body:fs.readFileSync('assets/site-bg.jpg')});
       if(u.pathname.endsWith('/assets/icon-180.png'))return r.fulfill({contentType:'image/png',body:fs.readFileSync('assets/icon-180.png')});
       if(u.pathname==='/test-mail')return r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><main id="root"></main>'});
       return r.abort();
@@ -128,7 +146,7 @@ test('Chromium : un clic réel et aperçu facultatif, choix ponctuel et fond hab
     assert.equal(await details.getAttribute('open'),null);assert.equal(themeGets,0);
     await send.click();await page.getByText('Mail envoyé depuis baletisauvage@gmail.com.',{exact:false}).waitFor();
     assert.equal(sends.length,1);assert.match(sends[0],/name="theme"\r\n\r\ndefault/);assert.equal(themeGets,0);
-    await details.locator('summary').click();await page.waitForFunction(()=>document.querySelector('[data-gmail-preview]').style.backgroundImage.includes('site-bg-light.webp'));
+    await details.locator('summary').click();await page.waitForFunction(()=>document.querySelector('[data-gmail-preview]').style.backgroundImage.includes('site-bg.jpg'));
     assert.equal(await page.locator('[data-gmail-theme]').inputValue(),'default');
     if(process.env.GMAIL_PREVIEW_SCREENSHOT)await page.locator('[data-gmail-preview]').screenshot({path:process.env.GMAIL_PREVIEW_SCREENSHOT});
     await page.locator('[data-gmail-background]').setInputFiles({name:'fond.jpg',mimeType:'image/jpeg',buffer:Buffer.from(custom,'base64')});
@@ -139,5 +157,14 @@ test('Chromium : un clic réel et aperçu facultatif, choix ponctuel et fond hab
     await page.getByRole('button',{name:'Utiliser comme fond habituel'}).click();await page.getByText('Nouveau fond habituel enregistré.').waitFor();assert.equal(saves,1);
     await page.locator('[data-gmail-theme]').selectOption('none');await send.click();await page.waitForFunction(()=>!document.querySelector('[data-channel="gmail"]').disabled);assert.equal(sends.length,3);assert.match(sends[2],/name="theme"\r\n\r\nnone/);
     await page.getByRole('button',{name:'Rétablir le fond du site'}).click();await page.getByText('Fond du site rétabli.').waitFor();assert.equal(resets,1);
+    await page.locator('[data-gmail-theme]').selectOption('banner');
+    assert(await page.locator('[data-gmail-preview-banner]').isVisible());
+    assert.equal(await page.locator('[data-gmail-preview]').evaluate(el=>el.style.backgroundImage),'none');
+    await send.click();await page.waitForFunction(()=>!document.querySelector('[data-channel="gmail"]').disabled);
+    assert.equal(sends.length,4);assert.match(sends[3],/name="theme"\r\n\r\nbanner/);assert(!sends[3].includes('name="background"'));
+    await page.locator('[data-gmail-theme]').selectOption('site');
+    assert(!(await page.locator('[data-gmail-preview-banner]').isVisible()));
+    assert.match(await page.locator('[data-gmail-preview]').evaluate(el=>el.style.backgroundImage),/site-bg\.jpg/);
+
   }finally{await browser.close();}
 });
