@@ -10,6 +10,7 @@ import { arrayData, saveArray } from "./worker/github.js";
 import { API_ORIGIN, PHOTO_MANIFEST, VIDEO_MANIFEST, PAPER_MANIFEST } from "./worker/config.js";
 import { v71B2Auth, v71GalleryPut, v71GalleryDelete, v71MediaCopy, attachmentPut, attachmentGet, attachmentDelete, storageReport } from "./worker/storage.js";
 import { ensureInitialized, settings, save, overrides, locations, messages } from "./worker/database.js";
+import { listTrash, moveToTrash, restoreMessage, permanentlyDeleteMessage, purgeExpiredMessages } from "./worker/message-trash.js";
 import { safe, hash, auth, rateKey, reserveLoginAttempt } from "./worker/auth.js";
 import { SITE, headers, json, apiError, secureResponse } from "./worker/http.js";
 import { validHttpUrl, cleanLinks, validEmail, normalizePhone, coordsOK } from "./worker/validation.js";
@@ -49,7 +50,11 @@ function publishedHeaders(request, admin = false) {
 var worker_default = {
   async scheduled(event, env) {
     if (event.cron === "17 * * * *") {
-      await cleanupLinkedFiles(env);
+      try {
+        await cleanupLinkedFiles(env);
+      } finally {
+        await purgeExpiredMessages(env);
+      }
       return;
     }
     if (event.cron === FORUM_PURGE_CRON)
@@ -1167,11 +1172,11 @@ async function handleRequest(request, env) {
           offset = (page - 1) * limit;
         const [rows, count] = await Promise.all([
           env.DB.prepare(
-            "SELECT m.id,m.prenom,m.contact,m.message,m.date_creation,m.lu,m.attachment_file_id,m.attachment_name,m.attachment_type,m.attachment_size,(SELECT COUNT(*) FROM published_attachments p WHERE p.source_message_id=m.id) AS published_count FROM messages m ORDER BY m.id DESC LIMIT ? OFFSET ?",
+            "SELECT m.id,m.prenom,m.contact,m.message,m.date_creation,m.lu,m.attachment_file_id,m.attachment_name,m.attachment_type,m.attachment_size,(SELECT COUNT(*) FROM published_attachments p WHERE p.source_message_id=m.id) AS published_count FROM messages m WHERE m.trashed_at IS NULL ORDER BY m.id DESC LIMIT ? OFFSET ?",
           )
             .bind(limit, offset)
             .all(),
-          env.DB.prepare("SELECT COUNT(*) AS total FROM messages").first(),
+          env.DB.prepare("SELECT COUNT(*) AS total FROM messages WHERE trashed_at IS NULL").first(),
         ]);
         return json({
           ok: true,
@@ -1256,7 +1261,7 @@ async function handleRequest(request, env) {
         if (!Number.isSafeInteger(id) || id < 1)
           return apiError(json, "Identifiant invalide", 400);
         const m = await env.DB.prepare(
-          "SELECT prenom,contact FROM messages WHERE id=?",
+          "SELECT prenom,contact FROM messages WHERE id=? AND trashed_at IS NULL",
         )
           .bind(id)
           .first();
@@ -1303,7 +1308,7 @@ async function handleRequest(request, env) {
           typeof b.treated !== "boolean"
         )
           return apiError(json, "Requête invalide", 400);
-        await env.DB.prepare("UPDATE messages SET treated=? WHERE id=?")
+        await env.DB.prepare("UPDATE messages SET treated=? WHERE id=? AND trashed_at IS NULL")
           .bind(b.treated ? 1 : 0, id)
           .run();
         return json({ ok: true, messages: await messages(env.DB) });
@@ -1379,7 +1384,7 @@ async function handleRequest(request, env) {
         if (!Number.isSafeInteger(id) || id < 1 || b.confirmRights !== true)
           return apiError(json, "Autorisation de publication requise", 400);
         const m = await env.DB.prepare(
-          "SELECT attachment_file_id,attachment_name,attachment_type,attachment_size FROM messages WHERE id=?",
+          "SELECT attachment_file_id,attachment_name,attachment_type,attachment_size FROM messages WHERE id=? AND trashed_at IS NULL",
         )
           .bind(id)
           .first();
@@ -1429,11 +1434,15 @@ async function handleRequest(request, env) {
         const publishedId = crypto.randomUUID();
         await attachmentPut(env, "published/" + publishedId, bytes);
         try {
-          await env.DB.prepare(
-            "INSERT INTO published_attachments(id,source_message_id,original_name,media_type,title,kind) VALUES(?,?,?,?,?,?)",
+          const inserted = await env.DB.prepare(
+            "INSERT INTO published_attachments(id,source_message_id,original_name,media_type,title,kind) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM messages WHERE id=? AND trashed_at IS NULL)",
           )
-            .bind(publishedId, id, name, type, title, kind)
+            .bind(publishedId, id, name, type, title, kind, id)
             .run();
+          if (!inserted.meta.changes) {
+            await attachmentDelete(env, "published/" + publishedId);
+            return apiError(json, "Message placé dans la corbeille", 409);
+          }
         } catch (e) {
           try {
             await attachmentDelete(env, "published/" + publishedId);
@@ -1512,7 +1521,7 @@ async function handleRequest(request, env) {
         if (!Number.isSafeInteger(id) || id < 1)
           return apiError(json, "Identifiant invalide", 400);
         const m = await env.DB.prepare(
-          "SELECT attachment_file_id,attachment_name,attachment_type FROM messages WHERE id=?",
+          "SELECT attachment_file_id,attachment_name,attachment_type FROM messages WHERE id=? AND trashed_at IS NULL",
         )
           .bind(id)
           .first();
@@ -1551,7 +1560,7 @@ async function handleRequest(request, env) {
           const part = ids.slice(i, i + 50);
           statements.push(
             env.DB.prepare(
-              "UPDATE messages SET lu=1 WHERE id IN (" +
+              "UPDATE messages SET lu=1 WHERE trashed_at IS NULL AND id IN (" +
                 part.map(() => "?").join(",") +
                 ")",
             ).bind(...part),
@@ -1568,45 +1577,47 @@ async function handleRequest(request, env) {
         if (!Number.isSafeInteger(id) || id < 1)
           return apiError(json, "Message introuvable.", 400);
 
-        await env.DB.prepare("UPDATE messages SET lu=1 WHERE id=?")
+        await env.DB.prepare("UPDATE messages SET lu=1 WHERE id=? AND trashed_at IS NULL")
           .bind(id)
           .run();
 
         return json({ ok: true, messages: await messages(env.DB) });
       }
 
-      if (p === "/api/messages/delete" && request.method === "POST") {
-        const b = await request.json(),
-          id = Number(b.id);
+      if (p === "/api/messages/trash" && request.method === "GET") {
+        const raw = new URL(request.url).searchParams.get("page") || "1";
+        if (!/^[1-9]\d{0,5}$/.test(raw))
+          return apiError(json, "Page invalide", 400);
+        return json(await listTrash(env.DB, Number(raw)), 200, {"Cache-Control":"no-store"});
+      }
 
+      if (p === "/api/messages/trash" && request.method === "POST") {
+        const b = await request.json().catch(() => null);
+        const ids = Array.isArray(b?.ids) ? b.ids : [b?.id];
+        if (!ids.length || ids.length > 200 ||
+            ids.some(id => !Number.isSafeInteger(id) || id < 1))
+          return apiError(json, "Identifiants invalides", 400);
+        const moved = await moveToTrash(env.DB, [...new Set(ids)]);
+        return json({ok:true, moved, messages:await messages(env.DB)});
+      }
+
+      if (p === "/api/messages/restore" && request.method === "POST") {
+        const b = await request.json().catch(() => null);
+        if (!Number.isSafeInteger(b?.id) || b.id < 1)
+          return apiError(json, "Identifiant invalide", 400);
+        if (!await restoreMessage(env.DB, b.id))
+          return apiError(json, "Message non restaurable ou déjà restauré", 409);
+        return json({ok:true, messages:await messages(env.DB)});
+      }
+
+      // Conserver le contrat de suppression définitive des anciens clients.
+      if (p === "/api/messages/delete" && request.method === "POST") {
+        const b = await request.json().catch(() => null), id = Number(b?.id);
         if (!Number.isSafeInteger(id) || id < 1)
           return apiError(json, "Message introuvable.", 400);
-
-        const old = await env.DB.prepare(
-          "SELECT attachment_file_id FROM messages WHERE id=?",
-        )
-          .bind(id)
-          .first();
-        if (!old) return apiError(json, "Message introuvable", 404);
-        // Supprimer d’abord le fichier privé ; en cas d’échec B2, conserver la référence D1.
-        if (old.attachment_file_id) {
-          if (!env.B2_KEY_ID || !env.B2_APPLICATION_KEY || !env.B2_BUCKET_ID)
-            return apiError(json, "Stockage B2 indisponible", 503);
-          try {
-            await attachmentDelete(env, old.attachment_file_id);
-          } catch (error) {
-            console.error("B2 attachment deletion failed", error);
-            return apiError(json, "Suppression du fichier impossible. Message conservé, réessayez.", 503);
-          }
-        }
-        await env.DB.prepare(
-          "UPDATE published_attachments SET source_message_id=NULL WHERE source_message_id=?",
-        )
-          .bind(id)
-          .run();
-        await env.DB.prepare("DELETE FROM messages WHERE id=?").bind(id).run();
-
-        return json({ ok: true, messages: await messages(env.DB) });
+        const result = await permanentlyDeleteMessage(env, id);
+        if (result.error) return apiError(json, result.error, result.status);
+        return json({ok:true, messages:await messages(env.DB)});
       }
 
       // Capture une annonce immuable lors de la préparation du programme habituel.
