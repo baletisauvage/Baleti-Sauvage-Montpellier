@@ -282,14 +282,15 @@
               site public</label
             ></div
           ><button type="submit">Ajouter le papier</button></form
-        ><div id="status" class="status"></div></section
+        ><div id="status" class="status" role="status" aria-live="polite"></div></section
       ><section class="card paper-panel" id="panel-gallery"
         ><h2 id="archives">Galerie</h2
-        ><div id="list" class="paper-gallery">Chargement…</div></section
+        ><p id="galleryStatus" role="status" aria-live="polite"></p><div id="list" class="paper-gallery">Chargement…</div></section
       ></main
     ><script>
       const API = "https://baleti-sauvage.baletisauvage.workers.dev",
         status = document.getElementById("status"),
+        galleryStatus = document.getElementById("galleryStatus"),
         list = document.getElementById("list");
       let papers = [];
       function view(name) {
@@ -512,9 +513,9 @@
           const d = await req("/api/admin?fields=papers");
           papers = chronoAdmin(d.papers || [], "datePapier");
           render();
-          status.textContent = papers.length + " papier(s) enregistré(s).";
+          status.textContent = galleryStatus.textContent = papers.length + " papier(s) enregistré(s).";
         } catch (e) {
-          status.textContent = "Erreur : " + e.message;
+          status.textContent = galleryStatus.textContent = "Erreur : " + e.message;
         }
       }
       document.getElementById("upload").onsubmit = async (e) => {
@@ -557,9 +558,9 @@
           });
           papers = d.papers || [];
           render();
-          status.textContent = "Papier modifié.";
+          galleryStatus.textContent = "Papier modifié.";
         } catch (e) {
-          status.textContent = "Erreur : " + e.message;
+          galleryStatus.textContent = "Erreur : " + e.message;
         }
       }
       async function del(i) {
@@ -573,9 +574,9 @@
           });
           papers = d.papers || [];
           render();
-          status.textContent = "Papier supprimé.";
+          galleryStatus.textContent = "Papier supprimé.";
         } catch (e) {
-          status.textContent = "Erreur : " + e.message;
+          galleryStatus.textContent = "Erreur : " + e.message;
         }
       }
       load();</script

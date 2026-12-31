@@ -319,7 +319,7 @@
               principale</label
             ></div
           ><button type="submit">Ajouter la photo</button></form
-        ><div id="status" class="status"></div></section
+        ><div id="status" class="status" role="status" aria-live="polite"></div></section
       ><section class="card photo-panel" id="panel-gallery"
         ><h2>Galerie</h2
         ><p id="galleryStatus" role="status" aria-live="polite"></p><div id="photoYears" role="group" aria-label="Année des photos"></div
@@ -480,9 +480,9 @@
           const d = await req("/api/admin?fields=photos");
           photos = chronoAdmin(d.photos || [], "datePhoto");
           render();
-          status.textContent = photos.length + " photo(s) enregistrée(s).";
+          status.textContent = galleryStatus.textContent = photos.length + " photo(s) enregistrée(s).";
         } catch (e) {
-          status.textContent = "Erreur : " + e.message;
+          status.textContent = galleryStatus.textContent = "Erreur : " + e.message;
         }
       }
       document.getElementById("upload").onsubmit = async (e) => {
@@ -537,7 +537,7 @@
           render();
           galleryStatus.textContent = "Photo modifiée.";
         } catch (e) {
-          status.textContent = "Erreur : " + e.message;
+          galleryStatus.textContent = "Erreur : " + e.message;
         }
       }
       const trashPost=(path,body)=>req(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
