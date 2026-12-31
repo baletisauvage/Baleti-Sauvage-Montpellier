@@ -150,7 +150,7 @@ test("Chromium mobile : corbeille chargée à la demande, restauration et confir
     await page.goto(site+"/admin-messages.html");
     await page.locator(".msg").first().waitFor();assert.equal(listCalls,0);
     const move=async()=>{
-      await page.locator(".msg details > summary").first().click();
+      await page.locator(".msg details[data-inbox-id] > summary").first().click();
       await page.locator("[data-del]").click();
       await page.locator(".ba-confirm [value=yes]").click();
       await page.getByText("Message placé à la corbeille.",{exact:true}).waitFor();
@@ -167,7 +167,7 @@ test("Chromium mobile : corbeille chargée à la demande, restauration et confir
     await page.locator('[data-mail-view="received"]').click();
     await page.locator(".msg").first().waitFor();
     // Existing inbox preserves expansion on restore.
-    if(await page.locator(".msg details").getAttribute("open")!==null)await page.locator(".msg details > summary").click();
+    if(await page.locator(".msg details[data-inbox-id]").getAttribute("open")!==null)await page.locator(".msg details[data-inbox-id] > summary").click();
     await move();
     await page.getByRole("button",{name:"Supprimer définitivement",exact:true}).click();
     await page.locator(".ba-confirm [value=no]").click();assert.equal(deleteCalls,0);
