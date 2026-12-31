@@ -1,4 +1,5 @@
 import { gmailStatus, gmailSend, gmailPrepare } from "./worker/gmail.js";
+import { gmailTheme } from "./worker/gmail-theme.js";
 import { uploadLinkedFile, downloadLinkedFile, cleanupLinkedFiles, fileError } from "./worker/gmail-files.js";
 import { forumRoute, purgeForum, FORUM_PURGE_CRON } from "./worker/forum.js";
 import { contacts, contactPayload, attachmentAllowed, publicRateLimited, validFileSignature } from "./worker/contacts.js";
@@ -1019,6 +1020,8 @@ var worker_default = {
 
       if (!(await auth(request, env)))
         return apiError(json, "Non autoris\xE9", 401);
+      if (p === "/api/admin/gmail/theme" && ["GET", "POST"].includes(request.method))
+        return gmailTheme(request, env);
       if (p === "/api/admin/gmail/status" && request.method === "GET")
         return gmailStatus(env);
       if (p === "/api/admin/gmail/send" && request.method === "POST")

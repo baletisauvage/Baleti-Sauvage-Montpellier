@@ -163,20 +163,20 @@ test("Gmail sécurisé — serveur et garde d’accès", async t => {
     sql.close();
   } finally { global.fetch = originalFetch; }
 });
-test("Interface : confirmation, données d'envoi et absence de basculement", async t => {
+test("Interface : envoi en un clic, données d'envoi et absence de basculement", async t => {
   const src=fs.readFileSync("admin-gmail.js","utf8");
   const make=()=>{
     const status={textContent:""}, input={files:[new File(["x"],"test.txt")],value:"test.txt"}, area={value:"Bonjour !"};
     const panel={querySelector(q){return q==="textarea"?area:q==="[data-gmail-status]"?status:input;}};
     const button={dataset:{to:"test@example.invalid"},textContent:"Envoyer",closest:()=>panel};
-    const window={baletiConfirm:async ()=>false,open:()=>assert.fail("Gmail ouvert")};
+    const window={baletiConfirm:async ()=>assert.fail("Confirmation supplémentaire inattendue"),open:()=>assert.fail("Gmail ouvert")};
     const ctx={window,FormData,fetch:async()=>assert.fail("Requête inattendue")};
     vm.runInNewContext(src,ctx);
     return {window,ctx,status,input,area,button};
   };
-  await t.test("annulation",async()=>{const x=make();await x.window.baletiSendGmail(x.button,base);assert.equal(x.status.textContent,"Envoi annulé.");});
+  await t.test("message vide : aucun envoi",async()=>{const x=make();x.area.value=" ";await x.window.baletiSendGmail(x.button,base);assert.match(x.status.textContent,/Écris une réponse/);});
   await t.test("envoi explicite",async()=>{
-    const x=make();x.window.baletiConfirm=async()=>true;
+    const x=make();
     x.ctx.fetch=async (url,opts)=>{
       assert.equal(url,base+"/api/admin/gmail/send");
       assert.equal(opts.credentials,"include");
@@ -184,6 +184,7 @@ test("Interface : confirmation, données d'envoi et absence de basculement", asy
       assert.equal(opts.body.get("body"),"Bonjour !");
       assert.equal(opts.body.getAll("attachments").length,1);
       assert.equal(opts.body.has("from"),false);
+      assert.equal(opts.body.get("theme"),"default");
       return Response.json({ok:true,sender:SENDER,messageId:"fake-message"});
     };
     await x.window.baletiSendGmail(x.button,base);
@@ -191,7 +192,7 @@ test("Interface : confirmation, données d'envoi et absence de basculement", asy
     assert.equal(x.input.value,"");assert.equal(x.area.value,"Bonjour !");
   });
   await t.test("échec réseau : message non effacé",async()=>{
-    const x=make();x.window.baletiConfirm=async()=>true;x.ctx.fetch=async()=>{throw Error("offline");};
+    const x=make();x.ctx.fetch=async()=>{throw Error("offline");};
     await x.window.baletiSendGmail(x.button,base);
     assert.match(x.status.textContent,/Envoi non confirmé/);
     assert.equal(x.input.value,"test.txt");assert.equal(x.area.value,"Bonjour !");

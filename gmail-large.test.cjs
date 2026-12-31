@@ -129,10 +129,12 @@ test("Gmail 50 Mio : parcours complet avec B2, Google et D1 simulés",async t=>{
     });
     await t.test("20 Mio directs : MIME transmis en flux, sans B2",async()=>{
       calls=[];
-      const r=await post("/api/admin/gmail/send",payload(null,"direct.mp4",bytes.subarray(0,20*M)));
+      const themed=payload(null,"direct.mp4",bytes.subarray(0,20*M));themed.append("theme","default");
+      const r=await post("/api/admin/gmail/send",themed);
       assert.equal(r.status,200);
       assert.match(mail,/Content-Type: multipart\/mixed/);
-      assert(mail.length>20*M);
+      assert(mail.length>20*M && mail.length<35*M);
+      assert.match(mail,/multipart\/alternative/);assert.match(mail,/multipart\/related/);
       assert(!calls.some(u=>u.includes("b2")));
       assert.equal(calls.filter(u=>u===googleSend).length,1);
       mail="";
@@ -160,10 +162,13 @@ test("Gmail 50 Mio : parcours complet avec B2, Google et D1 simulés",async t=>{
       assert.equal(calls.filter(u=>u===googleSend).length,0);identity=sender;
     });
     await t.test("mail émis du bon compte avec lien B2, et pas de pièce jointe directe",async()=>{
-      calls=[];const r=await post("/api/admin/gmail/send",payload(p.batch));assert.equal(r.status,200);
+      calls=[];const themed=payload(p.batch);themed.append("theme","default");const r=await post("/api/admin/gmail/send",themed);assert.equal(r.status,200);
       assert.match(mail,/^From: baletisauvage@gmail.com\r\n/);
       assert(!mail.includes("multipart/mixed"));
-      const body=Buffer.from(mail.split("\r\n\r\n")[1],"base64").toString("utf8");
+      const plain=mail.match(/Content-Type: text\/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+/=\r\n]+)\r\n--/)[1];
+      const body=Buffer.from(plain,"base64").toString("utf8");
+      const rich=mail.match(/Content-Type: text\/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+/=\r\n]+)\r\n--/)[1];
+      assert.match(Buffer.from(rich,"base64").toString("utf8"),/href="https:\/\/test\.invalid\/api\/gmail\/download\?token=/);
       link=body.match(/https:\/\/test\.invalid\/api\/gmail\/download\?token=[a-f0-9]{64}/)[0];
       token=new URL(link).searchParams.get("token");
       assert.equal(token.length,64);
@@ -247,7 +252,7 @@ test("Interface 50 Mio : choix explicite B2 et absence de téléchargement vers 
   const status={},input={files:[file],value:"video.mp4"},area={value:"Bonjour !"};
   const panel={querySelector(q){return q==="textarea"?area:q==="[data-gmail-status]"?status:input;}};
   const button={dataset:{to:"test@example.invalid"},textContent:"Envoyer",closest:()=>panel};
-  const window={baletiConfirm:async message=>{assert.match(message,/7 jours/);return true;},open:()=>assert.fail()};
+  const window={baletiConfirm:async()=>assert.fail("Confirmation supplémentaire inattendue"),open:()=>assert.fail()};
   const ctx={window,FormData,URLSearchParams,crypto,Uint8Array,fetch:async(url,opt)=>{
     calls.push(url);
     if(url.endsWith("/prepare")){
@@ -257,7 +262,7 @@ test("Interface 50 Mio : choix explicite B2 et absence de téléchargement vers 
     if(url.includes("/upload?")){
       assert.equal(opt.body,file);assert.match(url,/batch=testbatch&file=testfile/);return Response.json({ok:true});
     }
-    assert.equal(url,base+"/api/admin/gmail/send");assert.equal(opt.body.get("batch"),"testbatch");assert.equal(opt.body.has("attachments"),false);
+    assert.equal(url,base+"/api/admin/gmail/send");assert.equal(opt.body.get("batch"),"testbatch");assert.equal(opt.body.has("attachments"),false);assert.equal(opt.body.get("theme"),"default");
     return Response.json({ok:true,sender,messageId:"fake"});
   }};
   vm.runInNewContext(src,ctx);

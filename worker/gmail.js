@@ -1,4 +1,5 @@
 import { json, apiError } from "./http.js";
+import { MAX_BACKGROUND, SITE_URL, resolveAppearance, htmlMessage } from "./gmail-theme.js";
 import { DIRECT_MAX, TOTAL_MAX, FILE_MAX, prepareLinkedFiles, activateLinkedFiles,
   revokeLinkedFiles, fileError } from "./gmail-files.js";
 
@@ -137,8 +138,9 @@ function filenameParameter(name) {
 
 async function readMessage(request) {
   const data = await boundedForm(request);
-  if ([...data.keys()].some(key => !["to", "body", "attachments", "batch"].includes(key)) ||
-      data.getAll("to").length !== 1 || data.getAll("body").length !== 1 || data.getAll("batch").length > 1)
+  if ([...data.keys()].some(key => !["to", "body", "attachments", "batch", "theme", "background"].includes(key)) ||
+      data.getAll("to").length !== 1 || data.getAll("body").length !== 1 || data.getAll("batch").length > 1 ||
+      data.getAll("theme").length > 1 || data.getAll("background").length > 1)
     throw failure(400, "Champs d’envoi invalides.");
   const rawRecipient = data.get("to");
   const body = data.get("body");
@@ -153,29 +155,44 @@ async function readMessage(request) {
     typeof f !== "object" || typeof f.arrayBuffer !== "function" || !f.size) ||
     files.reduce((total, f) => total + f.size, 0) > DIRECT_MAX)
     throw failure(413, "Maximum 5 pièces jointes non vides et 20 Mio en envoi direct.");
-  return { to: rawRecipient, body, files, batch };
+  const theme=data.get("theme"), background=data.get("background");
+  if (theme !== null && !["default","custom","none"].includes(theme) ||
+      theme==="custom" && (!background || typeof background.arrayBuffer!=="function" || background.type!=="image/jpeg" || !background.size || background.size>MAX_BACKGROUND) ||
+      theme!=="custom" && background!==null)
+    throw failure(400,"Apparence du mail invalide.");
+  return { to: rawRecipient, body, files, batch, theme, background };
 }
 
 // Stream the RFC 822 message to Gmail's media-upload endpoint. Individual
 // file slices are small and encoded to MIME base64 just once (not JSON/base64url).
-async function* mimeChunks({ to, body, files }) {
-  const lines = [
-    "From: " + SENDER, "To: " + to,
-    "Subject: =?UTF-8?B?" + b64(utf8(SUBJECT)) + "?=", "MIME-Version: 1.0"
-  ];
-  const text = ["Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64",
-    "", fold(b64(utf8(body.replace(/\r\n|\r|\n/g, "\r\n"))))];
-  if (!files.length) {
-    yield utf8([...lines,...text,""].join("\r\n")); return;
-  }
-  const boundary = "baleti_" + crypto.randomUUID().replace(/-/g,"");
-  yield utf8([...lines,'Content-Type: multipart/mixed; boundary="'+boundary+'"',"",
-    "--"+boundary,...text,""].join("\r\n"));
+function textPart(type, body) {
+  return ["Content-Type: " + type + "; charset=UTF-8", "Content-Transfer-Encoding: base64", "", fold(b64(utf8(body.replace(/\r\n|\r|\n/g,"\r\n"))))];
+}
+const randomId=()=>crypto.randomUUID().replace(/-/g,"");
+function messageParts(message) {
+  const plain=textPart("text/plain",message.body+(message.appearance?"\n\n"+SITE_URL:""));
+  if(!message.appearance)return plain;
+  const alt="baleti_alt_"+randomId(),rel="baleti_rel_"+randomId();
+  const ids={favicon:randomId()+"@baleti",background:randomId()+"@baleti"};
+  const inlineImage=(type,name,id,base64)=>["--"+rel,"Content-Type: "+type,"Content-Disposition: inline; filename=\""+name+"\"","Content-ID: <"+id+">","Content-Transfer-Encoding: base64","",fold(base64)];
+  return ['Content-Type: multipart/alternative; boundary="'+alt+'"',"","--"+alt,...plain,"--"+alt,
+    'Content-Type: multipart/related; boundary="'+rel+'"; type="text/html"',"","--"+rel,...textPart("text/html",htmlMessage(message,ids)),
+    ...inlineImage("image/png","baleti-favicon.png",ids.favicon,message.appearance.favicon),
+    ...(message.appearance.background?inlineImage("image/jpeg","baleti-fond.jpg",ids.background,message.appearance.background):[]),
+    "--"+rel+"--","--"+alt+"--"];
+}
+async function* mimeChunks(message) {
+  const {to,files}=message;
+  const lines = ["From: " + SENDER, "To: " + to,
+    "Subject: =?UTF-8?B?" + b64(utf8(SUBJECT)) + "?=", "MIME-Version: 1.0"];
+  const text=messageParts(message);
+  if (!files.length) {yield utf8([...lines,...text,""].join("\r\n"));return;}
+  const boundary="baleti_"+randomId();
+  yield utf8([...lines,'Content-Type: multipart/mixed; boundary="'+boundary+'"',"","--"+boundary,...text,""].join("\r\n"));
   for (const file of files) {
     yield utf8(["--"+boundary,"Content-Type: application/octet-stream",
       "Content-Disposition: attachment; "+filenameParameter(safeFilename(file.name)),
       "Content-Transfer-Encoding: base64","",""].join("\r\n"));
-    // 57 bytes per MIME line; every non-final slice is divisible by 3.
     const chunkSize=57*1024;
     for(let i=0;i<file.size;i+=chunkSize) {
       const bytes=new Uint8Array(await file.slice(i,i+chunkSize).arrayBuffer());
@@ -219,9 +236,11 @@ async function gmailSend(request, env) {
   try {
     if (!configured(env)) throw failure(503, "Gmail Balèti non configuré. Aucun mail ne sera envoyé.");
     const message = await readMessage(request);
+    message.appearance=await resolveAppearance(message,env);
     const token = await verifiedToken(env);
     if(message.batch) {
       const linked=await activateLinkedFiles(request,env,message.batch);
+      message.links=linked.links;
       message.body += "\n\nPièces jointes à télécharger (liens valables 7 jours ; ne les partage pas) :\n" +
         linked.links.map(link=>link.name+" : "+link.url).join("\n");
     }

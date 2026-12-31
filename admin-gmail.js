@@ -34,7 +34,19 @@
           ) +
           '</textarea></label>' +
           (email
-            ? '<label>Pièces jointes Gmail (facultatif, 50 Mio au total ; lien privé au-delà de 20 Mio)<input type="file" multiple data-gmail-attachments aria-label="Pièces jointes Gmail" /></label>'
+            ? '<p style="font-size:.9em;margin:8px 0"><strong>À : </strong>' + window.baletiEscape(email) + '</p>' +
+              '<label>Pièces jointes Gmail (facultatif, 50 Mio au total)<input type="file" multiple data-gmail-attachments aria-label="Pièces jointes Gmail" /></label>' +
+              '<small>Au-delà de 20 Mio, les fichiers sont accessibles à toute personne possédant le lien pendant 7 jours.</small>' +
+              '<details data-gmail-appearance style="margin:8px 0"><summary style="cursor:pointer">Apparence du mail · aperçu et fond</summary>' +
+              '<div style="padding:8px 0"><label>Fond de ce mail<select data-gmail-theme><option value="default">Fond habituel (par défaut)</option><option value="custom">Autre image</option><option value="none">Sans image de fond</option></select></label>' +
+              '<label>Choisir une image (facultatif)<input type="file" data-gmail-background accept="image/jpeg,image/png,image/webp" /></label>' +
+              '<div class="actions"><button type="button" data-gmail-save-theme>Utiliser comme fond habituel</button><button type="button" data-gmail-reset-theme>Rétablir le fond du site</button></div>' +
+              '<small data-gmail-theme-status role="status" aria-live="polite"></small>' +
+              '<div data-gmail-preview style="background-color:#d8d1bd;background-size:cover;background-position:center;border-radius:8px;padding:20px 12px;text-align:center;max-width:640px;margin:10px auto">' +
+              '<img src="' + SITE + 'favicon_baleti_light.png" alt="Balèti Sauvage" loading="lazy" width="56" height="56" style="display:block;margin:0 auto 16px">' +
+              '<div data-gmail-preview-text style="text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #e8dfc9;border-radius:8px;padding:22px;font:16px/1.6 Arial,sans-serif"></div>' +
+              '<p style="background:#f7f3e7;padding:8px;color:#21392e;font:13px/1.5 Arial,sans-serif;overflow-wrap:anywhere"><a href="' + SITE + '" target="_blank" rel="noopener noreferrer" style="color:#21392e">' + SITE + '</a></p></div>' +
+              '<small>Aperçu indicatif : certaines messageries peuvent masquer les images. Le texte reste lisible.</small></div></details>'
             : "") +
           '<div class="actions">' +
           (email
@@ -63,8 +75,9 @@
 
   window.baletiWireReplies = function (api, root = document) {
     root.querySelectorAll("[data-channel]").forEach(
-      (b) =>
-        (b.onclick = async () => {
+      (b) => {
+        if(b.dataset.channel==="gmail")wireAppearance(b.closest(".reply-panel"),api);
+        b.onclick = async () => {
           const t = b
               .closest(".reply-panel")
               .querySelector("textarea").value,
@@ -91,10 +104,12 @@
               (/iPad|iPhone|iPod/.test(navigator.userAgent) ? "&" : "?") +
               "body=" +
               e(t);
-        }),
+        };
+      },
     );
   };
 
+  const SITE = "https://baletisauvage.github.io/Baleti-Sauvage-Montpellier/";
   const SENDER = "baletisauvage@gmail.com";
   const DIRECT_MAX = 20 * 1024 * 1024;
   const TOTAL_MAX = 50 * 1024 * 1024;
@@ -107,6 +122,72 @@
       typeof result?.error === "string" ? result.error : "Préparation non confirmée."
     );
     return result;
+  }
+
+  const appearanceStates=new WeakMap();
+  let savedPreview=null, previewPromise=null, previewRevision=0;
+  function previewUrl(background){return typeof background==="string" && /^[A-Za-z0-9+/]+={0,2}$/.test(background)?"data:image/jpeg;base64,"+background:null;}
+  function readPreview(api) {
+    if(!previewPromise){
+      const revision=previewRevision;
+      previewPromise=checkedFetch(api+"/api/admin/gmail/theme",{method:"GET"})
+        .then(result=>{if(revision===previewRevision)savedPreview=previewUrl(result.background);return savedPreview;})
+        .catch(error=>{if(revision===previewRevision){previewPromise=null;throw error;}return savedPreview;});
+    }
+    return previewPromise;
+  }
+  async function prepareImage(file) {
+    if(!file || !["image/jpeg","image/png","image/webp"].includes(file.type) || file.size>12*1024*1024)throw Error("Choisis une image JPG, PNG ou WebP de 12 Mio maximum.");
+    const image=await createImageBitmap(file);
+    try {
+      if(!image.width||!image.height||image.width*image.height>40000000)throw Error("Image trop grande.");
+      const canvas=document.createElement("canvas"),ratio=Math.min(1,1200/Math.max(image.width,image.height));
+      canvas.width=Math.max(1,Math.round(image.width*ratio));canvas.height=Math.max(1,Math.round(image.height*ratio));
+      const ctx=canvas.getContext("2d");if(!ctx)throw Error("Préparation de l’image impossible.");
+      ctx.fillStyle="#e9e2d0";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+      for(const q of [.8,.65,.5,.35,.2]) {
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",q));
+        if(blob&&blob.size<=256*1024)return blob;
+      }
+      throw Error("Image impossible à compresser. Choisis une autre image.");
+    } finally {image.close();}
+  }
+  function wireAppearance(panel,api) {
+    const details=panel?.querySelector("[data-gmail-appearance]");
+    if(details?.tagName!=="DETAILS"||appearanceStates.has(panel))return;
+    const select=panel.querySelector("[data-gmail-theme]"),file=panel.querySelector("[data-gmail-background]"),preview=panel.querySelector("[data-gmail-preview]"),text=panel.querySelector("[data-gmail-preview-text]"),notice=panel.querySelector("[data-gmail-theme-status]"),area=panel.querySelector("textarea"),save=panel.querySelector("[data-gmail-save-theme]"),reset=panel.querySelector("[data-gmail-reset-theme]");
+    const state={blob:null,previewUrl:null,pending:false};appearanceStates.set(panel,state);
+    function draw(){
+      const no=select.value==="none",custom=select.value==="custom";
+      const url=no?null:custom?state.previewUrl:(savedPreview||SITE+"assets/site-bg-light.webp");
+      preview.style.backgroundImage=url?'url("'+url+'")':"none";
+      text.style.backgroundColor=no?"#f8f5eb":"rgba(15,27,21,0.6)";
+      text.style.color=no?"#21392e":"#fff";text.textContent=area.value;
+      save.disabled=state.pending||!state.blob;reset.disabled=state.pending;
+    }
+    details.ontoggle=()=>{if(details.open){draw();readPreview(api).then(draw).catch(()=>{notice.textContent="Fond enregistré non vérifié. Réessaie d’ouvrir l’aperçu.";});}};
+    select.onchange=draw;area.addEventListener("input",()=>{if(details.open)draw();});
+    file.onchange=async()=>{
+      if(state.pending)return;
+      const selected=file.files[0];if(!selected)return;
+      state.pending=true;select.disabled=file.disabled=true;notice.textContent="Préparation de l’image…";draw();
+      try{const blob=await prepareImage(selected);const bytes=new Uint8Array(await blob.arrayBuffer());let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));state.blob=blob;state.previewUrl="data:image/jpeg;base64,"+btoa(binary);select.value="custom";notice.textContent="Image prête pour ce mail.";}
+      catch(e){notice.textContent=e.message||"Image inaccessible.";file.value="";}
+      finally{state.pending=false;select.disabled=file.disabled=false;draw();}
+    };
+    async function persist(resetting){
+      if(state.pending||(!resetting&&!state.blob))return;
+      state.pending=true;select.disabled=file.disabled=true;draw();
+      notice.textContent="Enregistrement…";
+      try {
+        const result=await checkedFetch(api+"/api/admin/gmail/theme"+(resetting?"?reset=1":""),{method:"POST",...(resetting?{}:{headers:{"Content-Type":"image/jpeg"},body:state.blob})});
+        previewRevision++;savedPreview=previewUrl(result.background);
+        previewPromise=Promise.resolve(savedPreview);select.value="default";
+        notice.textContent=resetting?"Fond du site rétabli.":"Nouveau fond habituel enregistré.";
+      } catch(e){notice.textContent=e.message||"Enregistrement impossible.";}
+      finally{state.pending=false;select.disabled=file.disabled=false;draw();}
+    }
+    save.onclick=()=>persist(false);reset.onclick=()=>persist(true);save.disabled=true;
   }
 
   window.baletiSendGmail = async (button, api) => {
@@ -128,6 +209,11 @@
       status.textContent = "Maximum 5 pièces jointes non vides et 50 Mio au total.";
       return;
     }
+    const state=appearanceStates.get(panel);
+    if(state?.pending){status.textContent="Attends la fin de la préparation de l’image.";return;}
+    const chosen=panel.querySelector("[data-gmail-theme]")?.value;
+    const theme=["default","custom","none"].includes(chosen)?chosen:"default";
+    if(theme==="custom"&&!state?.blob){status.textContent="Choisis une image ou le fond habituel.";return;}
     busy = true;
     button.disabled = true;
     textarea.disabled = true;
@@ -135,16 +221,12 @@
     const originalLabel = button.textContent;
     let attempted = false;
     try {
-      const confirmed = await window.baletiConfirm(
-        "Envoyer depuis " + SENDER + " à " + to +
-        (files.length ? " (" + files.length + " pièce(s) jointe(s))" : "") +
-        (linked ? " ? Les fichiers seront accessibles à toute personne possédant le lien pendant 7 jours." : " ?")
-      );
-      if (!confirmed) { status.textContent = "Envoi annulé."; return; }
       button.textContent = "Envoi…";
       const form = new FormData();
       form.append("to", to);
       form.append("body", body);
+      form.append("theme",theme);
+      if(theme==="custom")form.append("background",state.blob,"baleti-fond.jpg");
       if (linked) {
         status.textContent = "Préparation des fichiers volumineux…";
         // Per-file checksum computed on the device; files are then streamed
