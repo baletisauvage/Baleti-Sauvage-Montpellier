@@ -344,7 +344,7 @@
         min-width: 0;
       }
 </style
-    ><link rel="stylesheet" href="admin-common.css?v=phase6-4" id="baleti-admin-ui"><script src="admin-common.js?v=phase6-4"></script><script src="admin-gmail.js?v=mail-theme-2"></script><style>
+    ><link rel="stylesheet" href="admin-common.css?v=phase6-4" id="baleti-admin-ui"><script src="admin-common.js?v=phase6-4"></script><script src="admin-gmail.js?v=inbox-1"></script><style>
       .inbox-tools label {
         display: block;
         font-size: 13px;
@@ -367,56 +367,41 @@
         background: #17130d;
         color: #f4f0e7;
       }
-      .msg summary {
-        display: grid;
-        grid-template-columns: 1fr auto;
-        gap: 6px;
-        cursor: pointer;
-        padding: 12px 0;
-        list-style: none;
-      }
-      .msg summary::-webkit-details-marker {
-        display: none;
-      }
-      .inbox-name {
-        font:
-          500 21px Georgia,
-          serif;
-      }
-      .inbox-preview,
-      .inbox-state {
-        grid-column: 1/-1;
-        font-size: 13px;
-        overflow-wrap: anywhere;
-      }
-      .inbox-preview {
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .inbox-state {
-        color: #62594c;
-      }
-      .inbox-state.done {
-        color: #27643c;
-      }
-      .msg summary:after {
-        content: "⌄";
-        grid-column: 2;
-        grid-row: 3;
-      }
-      .msg details[open] summary:after {
-        content: "⌃";
-      }
-      .msg details[open] .inbox-preview {
-        display: none;
-      }
-      .msg summary:focus-visible {
-        outline: 2px solid #17130d;
-      }
-      .msg button {
-        min-height: 44px;
-      }</style
+      .ba-message-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+      .ba-message-heading .ba-page-title{margin:0}
+      .message-nav,.inbox-sort{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+      .message-nav button[aria-pressed="true"],.inbox-filters button[aria-pressed="true"]{background:#17130d;color:#f4f0e7}
+      #newMessage,#bulkMail{background:#24543f;color:#fff;border-color:#24543f}
+      [hidden]{display:none!important}
+      #bulkActions{padding:8px 0 12px;gap:8px}
+      #bulkActions label{font-size:13px;font-weight:400}
+      .inbox-group{border-bottom:1px solid #b9b1a3}
+      .inbox-group>summary{cursor:pointer;padding:12px 4px;font:600 16px Georgia,serif;color:#40392f;overflow-wrap:anywhere}
+      .msg{padding:0 6px 0 0;display:grid;grid-template-columns:30px minmax(0,1fr);align-items:start;border-top:1px solid #d5ccbd}
+      .msg.unread{border-left:3px solid #24543f;padding-left:4px;background:rgba(255,255,255,.32)}
+      .msg .message-select{margin:0;align-items:center;justify-content:center;min-height:54px}
+      .msg .message-select input{margin:0;cursor:pointer}
+      .msg details[data-inbox-id]{min-width:0}
+      .msg details[data-inbox-id]>summary,.sent-row>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 18px;gap:3px 12px;cursor:pointer;padding:11px 0;list-style:none;align-items:center}
+      .msg details[data-inbox-id]>summary::-webkit-details-marker,.sent-row>summary::-webkit-details-marker{display:none}
+      .inbox-name{font:500 19px Georgia,serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+      .unread .inbox-name{font-weight:700;color:#24543f}
+      .inbox-preview,.inbox-state{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;grid-column:1/3}
+      .inbox-preview:empty{display:none}
+      .inbox-state{color:#62594c}
+      .inbox-state.done{color:#27643c}
+      .inbox-date{grid-column:2;grid-row:1;font-size:12px;color:#62594c;white-space:nowrap}
+      .msg details[data-inbox-id]>summary:after,.sent-row>summary:after{content:"⌄";grid-column:3;grid-row:1;font-size:18px}
+      .msg details[data-inbox-id][open]>summary:after,.sent-row[open]>summary:after{content:"⌃"}
+      .msg details[data-inbox-id][open]>summary .inbox-preview{display:none}
+      .msg details[data-inbox-id][open]{padding-bottom:12px}
+      .msg details[data-inbox-id]>summary:focus-visible{outline:2px solid #17130d}
+      .sent-row{border-top:1px solid #d5ccbd;padding:0 8px}
+      .sent-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;padding:8px 0}
+      .inbox-sort select{padding:7px;background:#fffdf7;border:1px solid #b9b1a3;min-width:180px;max-width:100%}
+      .inbox-sort label{font-size:13px}
+      @media(max-width:520px){.msg{grid-template-columns:24px minmax(0,1fr)}.msg details[data-inbox-id]>summary,.sent-row>summary{gap:4px 6px;grid-template-columns:minmax(0,1fr) auto 12px}.inbox-name{font-size:17px}.inbox-date{font-size:11px}.inbox-preview,.inbox-state{font-size:12px}.inbox-sort select{min-width:0;flex:1}.message-nav{gap:5px}}
+      </style
     ><link rel="stylesheet" href="admin-subpage.css" id="ba-subpage-polish"></head
   ><body
     ><main class="wrap"
@@ -436,10 +421,8 @@
               <rect x="3" y="5" width="18" height="14" rx="2" />
               <path d="m3 6 9 7 9-7" /></svg
             ><span>Messages</span></h1
-          ><p class="ba-page-desc"
-            >Consulter, répondre et traiter les messages reçus.</p
-          ></div
-        ><div id="status" class="status" role="status" aria-live="polite"
+          ><button type="button" id="newMessage">＋ Nouveau message</button></div
+        ><div class="message-nav" role="group" aria-label="Boîtes de correspondance"><button type="button" data-mail-view="received" aria-pressed="true">Reçus</button><button type="button" data-mail-view="sent" aria-pressed="false">Envoyés</button></div><div id="receivedView"><div id="status" class="status" role="status" aria-live="polite"
           >Chargement…</div
         ><div class="inbox-tools"
           ><label for="messageSearch">Rechercher un message</label
@@ -453,23 +436,26 @@
             aria-label="Filtrer les messages"
             ><button type="button" data-inbox="all" aria-pressed="true"
               >Tous</button
-            ><button type="button" data-inbox="pending" aria-pressed="false"
+            ><button type="button" data-inbox="new" aria-pressed="false">Nouveaux</button><button type="button" data-inbox="pending" aria-pressed="false"
               >À traiter</button
             ><button type="button" data-inbox="done" aria-pressed="false"
               >Traités</button
             ></div
-          ></div
-        ><div id="bulkActions"
+          ></div><div class="inbox-sort"><label for="inboxSort">Trier par</label><select id="inboxSort"><option value="priority">Priorité</option><option value="recent">Date décroissante</option><option value="oldest">Date croissante</option><option value="name-asc">Nom A–Z</option><option value="name-desc">Nom Z–A</option><option value="author">Par auteur</option></select></div>
+        <div id="bulkActions"
           ><label
             ><input type="checkbox" id="selectAllMessages" /> Sélectionner les
-            messages affichés</label
+            messages visibles</label
           ><span id="selectionCount">0 sélectionné</span
           ><button type="button" id="bulkRead" disabled
             >Marquer comme lus</button
-          ><button type="button" id="bulkDelete" class="delete" disabled
+          ><button type="button" id="bulkMail" hidden>Message groupé</button><button type="button" id="bulkDelete" class="delete" disabled
             >Supprimer la sélection</button
           ></div
-        ><div id="list"></div></section></main
+        ><div id="list"></div></div><section id="sentView" hidden>
+          <div class="inbox-tools"><label for="sentSearch">Rechercher dans les envois</label><input id="sentSearch" type="search" placeholder="Destinataire, objet, texte…"></div>
+          <p id="sentStatus" role="status" aria-live="polite"></p><div id="sentList"></div><button id="sentMore" type="button" hidden>Afficher les envois plus anciens</button>
+        </section></section></main
     ><dialog
       id="attachmentPreview"
       class="attachment-preview"
@@ -714,27 +700,29 @@
         inboxQuery = "";
       const inboxOpen = new Set(),
         inboxDrafts = new Map();
-      function visibleMessages() {
-        return messages.filter(
-          (m) =>
-            (inboxFilter === "all" ||
-              (inboxFilter === "done"
-                ? !!Number(m.treated)
-                : !Number(m.treated))) &&
-            (!inboxQuery ||
-              [m.prenom, m.contact, m.message, m.attachment_name].some((v) =>
-                String(v || "")
-                  .toLowerCase()
-                  .includes(inboxQuery),
-              )),
-        );
+      let inboxSort="priority",renderedGroups=[];
+      const sorts=["priority","recent","oldest","name-asc","name-desc","author"],closedGroups=new Set(["priority:done"]);
+      try{const saved=localStorage.getItem("baleti-inbox-sort");if(sorts.includes(saved))inboxSort=saved;}catch{}
+      document.getElementById("inboxSort").value=inboxSort;
+      function currentGroups(){return window.baletiInboxGroups(messages,inboxSort,inboxFilter,inboxQuery);}
+      function groupVisible(g){return !g.label||!closedGroups.has(g.key);}
+      function visibleMessages(){return renderedGroups.filter(groupVisible).flatMap(g=>g.rows);}
+      function selectedRecipients(){
+        const map=new Map();
+        for(const m of visibleMessages())if(selectedMessages.has(String(m.id))){
+          const email=window.baletiReplyCoords(m.contact).email;if(email&&!map.has(email))map.set(email,{email,name:m.prenom||""});
+        }
+        return [...map.values()];
       }
+      document.getElementById("inboxSort").onchange=e=>{
+        inboxSort=sorts.includes(e.target.value)?e.target.value:"priority";try{localStorage.setItem("baleti-inbox-sort",inboxSort);}catch{}selectedMessages.clear();render();
+      };
       function updateBulk() {
         const all = document.getElementById("selectAllMessages"),
           count = document.getElementById("selectionCount"),
           ids = visibleMessages().map((m) => String(m.id)),
           n = ids.filter((id) => selectedMessages.has(id)).length;
-        count.textContent = n + " sélectionné" + (n > 1 ? "s" : "");
+        count.textContent = n + " sélectionné" + (n > 1 ? "s" : "");count.hidden=!n;
         all.checked = ids.length > 0 && n === ids.length;
         all.indeterminate = n > 0 && n < ids.length;
         all.disabled = bulkBusy || !ids.length;
@@ -743,14 +731,16 @@
           !visibleMessages().some(
             (m) => selectedMessages.has(String(m.id)) && !Number(m.lu),
           );
-        document.getElementById("bulkDelete").disabled = bulkBusy || !n;
+        document.getElementById("bulkDelete").disabled = bulkBusy || !n;document.getElementById("bulkDelete").hidden=!n;document.getElementById("bulkRead").hidden=!n;
+        const mail=document.getElementById("bulkMail"),recipients=selectedRecipients();mail.hidden=recipients.length<2;mail.disabled=bulkBusy;mail.textContent="Message groupé ("+recipients.length+")";
       }
       document.getElementById("selectAllMessages").onchange = (e) => {
         selectedMessages.clear();
         if (e.target.checked)
           visibleMessages().forEach((m) => selectedMessages.add(String(m.id)));
-        render();
+        document.querySelectorAll("[data-select-message]").forEach(b=>b.checked=selectedMessages.has(b.dataset.selectMessage));updateBulk();
       };
+      document.getElementById("bulkMail").onclick=()=>window.baletiOpenComposer(API,selectedRecipients(),()=>{},mailDirectory());
       async function bulkAction(action) {
         if (bulkBusy) return;
         const ids = visibleMessages()
@@ -1054,7 +1044,7 @@
           const t = d.querySelector("textarea");
           if (t) inboxDrafts.set(id, t.value);
         });
-        const rows = visibleMessages();
+        const groups=renderedGroups=currentGroups(),rows=groups.flatMap(g=>g.rows);
         indexContacts();
         const unread = messages.filter((m) => !Number(m.lu)).length;
         document.getElementById("status").textContent =
@@ -1062,21 +1052,23 @@
           " message" +
           (messages.length > 1 ? "s" : "") +
           (unread ? " — " + unread + " nouveau" + (unread > 1 ? "x" : "") : "");
-        document.getElementById("list").innerHTML = rows.length
-          ? rows
-              .map(
-                (m) =>
-                  `<article class="msg ${Number(m.lu) ? "" : "unread"}"><label class="message-select"><input type="checkbox" data-select-message="${m.id}" ${selectedMessages.has(String(m.id)) ? "checked" : ""}> Sélectionner</label><details data-inbox-id="${m.id}" ${inboxOpen.has(String(m.id)) ? "open" : ""}><summary><span class="inbox-name">${Number(m.lu) ? "" : "● "}${esc(m.prenom || "Visiteur")}</span><span class="date">${esc(date(m.date_creation))}</span><span class="inbox-preview">${esc(String(m.message || "").slice(0, 130))}</span><span class="inbox-state ${Number(m.treated) ? "done" : ""}">${Number(m.treated) ? "✓ Traité" : Number(m.lu) ? "À traiter" : "Non lu · À traiter"}${m.attachment_file_id ? " · Pièce jointe" : ""}</span></summary>${m.contact ? `<p><strong>Contact :</strong> ${esc(m.contact)}</p>` : ""}<p class="text">${esc(m.message)}</p>${m.attachment_file_id ? `<div class="attachment"><p class="attachment-meta"><strong>Pièce jointe :</strong> ${esc(m.attachment_name || "fichier")} · ${esc(m.attachment_type || "fichier")} · ${esc(size(m.attachment_size))}</p><div class="attachment-tools"><button type="button" class="preview-button" data-preview="${m.id}">Aperçu</button><button type="button" data-download="${m.id}" data-name="${esc(m.attachment_name || "piece-jointe")}">Télécharger la pièce jointe</button> ${Number(m.published_count) > 0 ? `<span class="published-badge">✓ Publié dans ${publicationDestination(m)}</span>` : `<button type="button" data-publish="${m.id}">Publier sur le site</button>`}</div></div>` : ""}${messageReply(m)}<div class="actions">${Number(m.lu) ? "" : `<button data-read="${m.id}">Marquer comme lu</button>`}<button class="delete" data-del="${m.id}">Supprimer</button></div></details></article>`,
-              )
-              .join("")
-          : "<p>Aucun message dans cette vue.</p>";
+        document.querySelector('[data-mail-view="received"]').textContent="Reçus ("+messages.length+")";
+        const filterLabels={all:"Tous",new:"Nouveaux",pending:"À traiter",done:"Traités"};
+        const counts={all:messages.length,new:unread,pending:messages.filter(m=>!Number(m.treated)).length,done:messages.filter(m=>Number(m.treated)).length};
+        document.querySelectorAll("[data-inbox]").forEach(b=>b.textContent=filterLabels[b.dataset.inbox]+" ("+counts[b.dataset.inbox]+")");
+        const rowHtml=m=>
+                  `<article class="msg ${Number(m.lu) ? "" : "unread"}"><label class="message-select"><input type="checkbox" aria-label="Sélectionner ${esc(m.prenom||"Visiteur")}" data-select-message="${m.id}" ${selectedMessages.has(String(m.id)) ? "checked" : ""}></label><details data-inbox-id="${m.id}" ${inboxOpen.has(String(m.id)) ? "open" : ""}><summary><span class="inbox-name">${Number(m.lu) ? "" : "● "}${esc(m.prenom || "Visiteur")}</span><span class="inbox-date">${esc(date(m.date_creation))}</span><span class="inbox-preview">${esc(String(m.message || "").slice(0, 130))}</span><span class="inbox-state ${Number(m.treated) ? "done" : ""}">${!Number(m.lu)?"Non lu · ":""}${Number(m.treated)?"✓ Traité":"À traiter"}${m.attachment_file_id ? " · 📎 Pièce jointe" : ""}</span></summary>${m.contact ? `<p><strong>Contact :</strong> ${esc(m.contact)}</p>` : ""}<p class="text">${esc(m.message)}</p>${m.attachment_file_id ? `<div class="attachment"><p class="attachment-meta"><strong>Pièce jointe :</strong> ${esc(m.attachment_name || "fichier")} · ${esc(m.attachment_type || "fichier")} · ${esc(size(m.attachment_size))}</p><div class="attachment-tools"><button type="button" class="preview-button" data-preview="${m.id}">Aperçu</button><button type="button" data-download="${m.id}" data-name="${esc(m.attachment_name || "piece-jointe")}">Télécharger la pièce jointe</button> ${Number(m.published_count) > 0 ? `<span class="published-badge">✓ Publié dans ${publicationDestination(m)}</span>` : `<button type="button" data-publish="${m.id}">Publier sur le site</button>`}</div></div>` : ""}${messageReply(m)}<div class="actions">${Number(m.lu) ? "" : `<button data-read="${m.id}">Marquer comme lu</button>`}<button class="delete" data-del="${m.id}">Supprimer</button></div></details></article>`;
+        list.innerHTML=groups.length?groups.map(g=>g.label?`<details class="inbox-group" data-inbox-group="${esc(g.key)}" ${groupVisible(g)?"open":""}><summary>${esc(g.label)} (${g.rows.length})</summary>${g.rows.map(rowHtml).join("")}</details>`:g.rows.map(rowHtml).join("")).join(""):"<p>Aucun message dans cette vue.</p>";
+        list.querySelectorAll("[data-inbox-group]").forEach(d=>d.addEventListener("toggle",()=>{
+          if(!d.isConnected)return;if(d.open)closedGroups.delete(d.dataset.inboxGroup);else{closedGroups.add(d.dataset.inboxGroup);d.querySelectorAll("[data-select-message]").forEach(b=>{selectedMessages.delete(b.dataset.selectMessage);b.checked=false;});}updateBulk();
+        }));
         list.querySelectorAll("details[data-inbox-id]").forEach((d) => {
           const t = d.querySelector("textarea");
           if (t && inboxDrafts.has(d.dataset.inboxId))
             t.value = inboxDrafts.get(d.dataset.inboxId);
         });
         for (const id of [...selectedMessages])
-          if (!rows.some((m) => String(m.id) === id))
+          if (!visibleMessages().some((m) => String(m.id) === id))
             selectedMessages.delete(id);
         document.querySelectorAll("[data-select-message]").forEach(
           (b) =>
@@ -1165,14 +1157,14 @@
         );
       }
       document.getElementById("messageSearch").oninput = (e) => {
-        inboxQuery = e.target.value.trim().toLowerCase();
+        inboxQuery = e.target.value.trim().toLowerCase();if(inboxQuery)closedGroups.clear();
         selectedMessages.clear();
         render();
       };
       document.querySelectorAll("[data-inbox]").forEach(
         (b) =>
           (b.onclick = () => {
-            inboxFilter = b.dataset.inbox;
+            inboxFilter = b.dataset.inbox;if(inboxFilter==="done")closedGroups.delete("priority:done");else if(inboxFilter==="all"&&!inboxQuery)closedGroups.add("priority:done");
             selectedMessages.clear();
             document
               .querySelectorAll("[data-inbox]")
@@ -1180,6 +1172,40 @@
             render();
           }),
       );
+      const sentList=document.getElementById("sentList"),sentStatus=document.getElementById("sentStatus"),sentMore=document.getElementById("sentMore"),sentSearch=document.getElementById("sentSearch");
+      let sentNext=null,sentSeq=0,sentTimer=null,sentActive=false;
+      const stateLabel=s=>s==="sent"?"Envoyé":s==="failed"?"Échec confirmé":"Non confirmé — vérifier Gmail";
+      async function loadSent(reset=true){
+        const seq=++sentSeq;
+        if(reset){sentNext=null;sentList.replaceChildren();sentMore.hidden=true;}
+        sentMore.disabled=true;sentStatus.textContent="Chargement…";
+        try{
+          const q=new URLSearchParams({q:sentSearch.value.trim()});if(!reset&&sentNext)q.set("before",sentNext);
+          const j=await call("/api/admin/gmail/history?"+q);if(seq!==sentSeq)return;
+          if(j?.ok!==true||!Array.isArray(j.entries))throw Error(j?.error||"Historique indisponible.");
+          for(const m of j.entries){
+            const d=document.createElement("details");d.className="sent-row";d.dataset.id=m.id;
+            const dt=new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",dateStyle:"short",timeStyle:"short"}).format(new Date(m.created_at));
+            d.innerHTML=`<summary><span class="inbox-name">${esc(m.recipient)}</span><span class="inbox-date">${esc(dt)}</span><span class="inbox-preview">${esc(m.subject)} · ${esc(m.preview)}</span><span class="inbox-state ${m.state==="sent"?"done":""}">${esc(stateLabel(m.state))}${m.attachments?" · 📎 Pièce jointe":""}</span></summary><div class="sent-body" role="status"></div>`;
+            const body=d.querySelector(".sent-body");
+            d.addEventListener("toggle",async()=>{if(!d.open||d.dataset.loaded==="yes"||d.dataset.loaded==="loading")return;d.dataset.loaded="loading";body.textContent="Chargement…";try{const entry=await call("/api/admin/gmail/history?id="+encodeURIComponent(m.id));if(entry?.ok!==true)throw Error(entry?.error||"Message indisponible.");body.textContent=entry.entry.body;d.dataset.loaded="yes";}catch(e){body.textContent=e.message;d.dataset.loaded="";}});
+            sentList.append(d);
+          }
+          sentNext=j.next;sentMore.hidden=!sentNext;sentStatus.textContent=sentList.children.length?sentList.children.length+" envoi(s) affiché(s) — historique depuis la mise à jour.":"Aucun envoi enregistré dans cette vue. Les anciens mails restent dans Gmail.";
+        }catch(e){if(seq===sentSeq)sentStatus.textContent=e.message;}
+        finally{if(seq===sentSeq)sentMore.disabled=false;}
+      }
+      sentMore.onclick=()=>loadSent(false);
+      sentSearch.oninput=()=>{clearTimeout(sentTimer);sentTimer=setTimeout(()=>loadSent(true),180);};
+      document.querySelectorAll("[data-mail-view]").forEach(b=>b.onclick=()=>{
+        sentActive=b.dataset.mailView==="sent";
+        document.querySelectorAll("[data-mail-view]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
+        document.getElementById("receivedView").hidden=sentActive;
+        document.getElementById("sentView").hidden=!sentActive;
+        if(sentActive)loadSent(true);
+      });
+      function mailDirectory(){return [...contacts.map(c=>({email:c.email,name:c.prenom})),...messages.map(m=>({email:window.baletiReplyCoords(m.contact).email,name:m.prenom}))].filter(p=>p.email);}
+      document.getElementById("newMessage").onclick=()=>window.baletiOpenComposer(API,[],()=>{if(sentActive)loadSent(true);},mailDirectory());
       async function load() {
         try {
           const j = await call("/api/admin?fields=messages,contacts");

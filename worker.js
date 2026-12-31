@@ -1,5 +1,6 @@
-import { gmailStatus, gmailSend, gmailPrepare } from "./worker/gmail.js";
+import { gmailStatus, gmailSend, gmailPrepare, validRecipient } from "./worker/gmail.js";
 import { gmailTheme } from "./worker/gmail-theme.js";
+import { gmailHistory } from "./worker/gmail-history.js";
 import { uploadLinkedFile, downloadLinkedFile, cleanupLinkedFiles, fileError } from "./worker/gmail-files.js";
 import { forumRoute, purgeForum, FORUM_PURGE_CRON } from "./worker/forum.js";
 import { contacts, contactPayload, attachmentAllowed, publicRateLimited, validFileSignature } from "./worker/contacts.js";
@@ -1020,6 +1021,16 @@ var worker_default = {
 
       if (!(await auth(request, env)))
         return apiError(json, "Non autoris\xE9", 401);
+      if (p === "/api/admin/gmail/history" && request.method === "GET")
+        return gmailHistory(request, env);
+      if (p === "/api/admin/gmail/contact" && request.method === "POST") {
+        const b=await request.json().catch(()=>({})), email=typeof b.email==="string"?b.email.trim().toLowerCase():"";
+        if(!validRecipient(email))return json({ok:false,error:"Adresse invalide."},400);
+        const prenom=String(b.prenom||"").trim().slice(0,60);
+        // Explicit address-book addition does not subscribe or reactivate anyone.
+        await env.DB.prepare("INSERT INTO contacts(prenom,email,telephone,consent,active,approval_status) SELECT ?,?,'',0,0,'approved' WHERE NOT EXISTS(SELECT 1 FROM contacts WHERE lower(trim(email))=?)").bind(prenom,email,email).run();
+        return json({ok:true});
+      }
       if (p === "/api/admin/gmail/theme" && ["GET", "POST"].includes(request.method))
         return gmailTheme(request, env);
       if (p === "/api/admin/gmail/status" && request.method === "GET")

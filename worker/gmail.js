@@ -1,4 +1,5 @@
 import { json, apiError } from "./http.js";
+import { claimHistory, finishHistory } from "./gmail-history.js";
 import { MAX_BACKGROUND, SITE_URL, resolveAppearance, htmlMessage } from "./gmail-theme.js";
 import { DIRECT_MAX, TOTAL_MAX, FILE_MAX, prepareLinkedFiles, activateLinkedFiles,
   revokeLinkedFiles, fileError } from "./gmail-files.js";
@@ -138,9 +139,9 @@ function filenameParameter(name) {
 
 async function readMessage(request) {
   const data = await boundedForm(request);
-  if ([...data.keys()].some(key => !["to", "body", "attachments", "batch", "theme", "background"].includes(key)) ||
+  if ([...data.keys()].some(key => !["to", "body", "attachments", "batch", "theme", "background", "subject", "attempt"].includes(key)) ||
       data.getAll("to").length !== 1 || data.getAll("body").length !== 1 || data.getAll("batch").length > 1 ||
-      data.getAll("theme").length > 1 || data.getAll("background").length > 1)
+      data.getAll("theme").length > 1 || data.getAll("background").length > 1 || data.getAll("subject").length > 1 || data.getAll("attempt").length > 1)
     throw failure(400, "Champs d’envoi invalides.");
   const rawRecipient = data.get("to");
   const body = data.get("body");
@@ -160,7 +161,11 @@ async function readMessage(request) {
       theme==="custom" && (!background || typeof background.arrayBuffer!=="function" || background.type!=="image/jpeg" || !background.size || background.size>MAX_BACKGROUND) ||
       theme!=="custom" && background!==null)
     throw failure(400,"Apparence du mail invalide.");
-  return { to: rawRecipient, body, files, batch, theme, background };
+  const subject=data.get("subject")??SUBJECT, attempt=data.get("attempt");
+  if(typeof subject!=="string"||!subject.trim()||subject.length>150||/[\x00-\x1f\x7f]/.test(subject)||
+    attempt!==null&&(typeof attempt!=="string"||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(attempt)))
+    throw failure(400,"Objet ou référence d’envoi invalide.");
+  return { to: rawRecipient, body, files, batch, theme, background,subject:subject.trim(),attempt };
 }
 
 // Stream the RFC 822 message to Gmail's media-upload endpoint. Individual
@@ -181,10 +186,17 @@ function messageParts(message) {
     ...(message.appearance.background?inlineImage("image/jpeg","baleti-fond.jpg",ids.background,message.appearance.background):[]),
     "--"+rel+"--","--"+alt+"--"];
 }
+// RFC 2047: fold encoded UTF-8 words at character boundaries.
+function subjectHeader(subject) {
+  const words=[];let chunk="";
+  for(const char of subject){if(utf8(chunk+char).length>42){words.push(chunk);chunk="";}chunk+=char;}
+  if(chunk)words.push(chunk);
+  return words.map(word=>"=?UTF-8?B?"+b64(utf8(word))+"?=").join("\r\n ");
+}
 async function* mimeChunks(message) {
   const {to,files}=message;
   const lines = ["From: " + SENDER, "To: " + to,
-    "Subject: =?UTF-8?B?" + b64(utf8(SUBJECT)) + "?=", "MIME-Version: 1.0"];
+    "Subject: " + subjectHeader(message.subject), "MIME-Version: 1.0"];
   const text=messageParts(message);
   if (!files.length) {yield utf8([...lines,...text,""].join("\r\n"));return;}
   const boundary="baleti_"+randomId();
@@ -233,9 +245,14 @@ async function gmailStatus(env) {
 }
 
 async function gmailSend(request, env) {
+  let attempt=null, attempted=false;
   try {
     if (!configured(env)) throw failure(503, "Gmail Balèti non configuré. Aucun mail ne sera envoyé.");
     const message = await readMessage(request);
+    if(env.DB){
+      try{attempt=await claimHistory(env.DB,message);}catch{throw failure(503,"Historique indisponible. Aucun mail ne sera envoyé.");}
+      if(!attempt)throw failure(409,"Cet envoi est déjà enregistré. Vérifie l’historique avant de réessayer.",true);
+    }
     message.appearance=await resolveAppearance(message,env);
     const token = await verifiedToken(env);
     if(message.batch) {
@@ -248,6 +265,7 @@ async function gmailSend(request, env) {
     // Always use the exact verified account and never retry or open another mail app.
     let result;
     try {
+      attempted=true;
       const response = await googleFetch(SEND_URL, {
         method: "POST",
         headers: { Authorization: "Bearer " + token, "Content-Type": "message/rfc822" },
@@ -266,11 +284,14 @@ async function gmailSend(request, env) {
       if (error.status) throw error;
       throw failure(502, "État de l’envoi inconnu. Vérifie les messages envoyés avant de réessayer.", true);
     }
-    return json({ ok: true, sender: SENDER, messageId: result.id });
+    let historyRecorded=true;
+    if(attempt)try{await finishHistory(env.DB,attempt,"sent",result.id);}catch{historyRecorded=false;}
+    return json({ ok: true, sender: SENDER, messageId: result.id,...(historyRecorded?{}:{historyRecorded:false}) });
   } catch (error) {
+    if(attempt)try{await finishHistory(env.DB,attempt,error.uncertain||attempted&&!error.status?"uncertain":"failed");}catch{}
     return json({ ok: false, error: error.status ? error.message : "Préparation Gmail impossible. Aucun mail envoyé.",
       ...(error.uncertain ? { uncertain: true } : {}) }, error.status || 500);
   }
 }
 
-export { gmailStatus, gmailSend, gmailPrepare };
+export { gmailStatus, gmailSend, gmailPrepare, validRecipient };

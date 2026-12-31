@@ -20,21 +20,21 @@
     };
   };
 
-  window.baletiReplyBox = function (name, email, phone, extra = "") {
+  window.baletiReplyBox = function (name, email, phone, extra = "", compose = false) {
     if (!email && !phone && !extra) return "";
     return (
-      '<section class="reply-panel"><h4>Correspondance</h4>' +
+      '<section class="reply-panel">' + (compose?'':'<h4>Correspondance</h4>') +
       extra +
       (email || phone
-        ? '<label>Votre réponse<textarea aria-label="Votre réponse">' +
+        ? '<label>'+(compose?'Message':'Votre réponse')+'<textarea aria-label="'+(compose?'Message':'Votre réponse')+'">' +
           window.baletiEscape(
-            "Bonjour" +
+            compose ? "Bonjour {prénom},\n\n\nBalèti Sauvage Montpellier" : "Bonjour" +
               (name ? " " + name : "") +
               ",\n\n\nBalèti Sauvage Montpellier",
           ) +
           '</textarea></label>' +
           (email
-            ? '<p style="font-size:.9em;margin:8px 0"><strong>À : </strong>' + window.baletiEscape(email) + '</p>' +
+            ? (compose ? '' : '<p style="font-size:.9em;margin:8px 0"><strong>À : </strong>' + window.baletiEscape(email) + '</p>') +
               '<label>Pièces jointes Gmail (facultatif, 50 Mio au total)<input type="file" multiple data-gmail-attachments aria-label="Pièces jointes Gmail" /></label>' +
               '<small>Au-delà de 20 Mio, les fichiers sont accessibles à toute personne possédant le lien pendant 7 jours.</small>' +
               '<details data-gmail-appearance style="margin:8px 0"><summary style="cursor:pointer">Apparence du mail · aperçu et fond</summary>' +
@@ -192,95 +192,189 @@
     save.onclick=()=>persist(false);reset.onclick=()=>persist(true);save.disabled=true;
   }
 
-  window.baletiSendGmail = async (button, api) => {
-    const panel = button.closest(".reply-panel");
-    const status = panel?.querySelector("[data-gmail-status]");
-    const input = panel?.querySelector("[data-gmail-attachments]");
-    const textarea = panel?.querySelector("textarea");
-    if (!status || !input || !textarea || busy) return;
-    const to = button.dataset.to;
-    const body = textarea.value;
-    const files = Array.from(input.files || []);
-    const total = files.reduce((sum,file)=>sum+file.size,0);
-    const linked = total > DIRECT_MAX;
-    if (!body.trim() || body.length > 30000) {
-      status.textContent = "Écris une réponse (30 000 caractères maximum).";
-      return;
-    }
-    if (files.length > 5 || files.some(file => !file.size) || total > TOTAL_MAX) {
-      status.textContent = "Maximum 5 pièces jointes non vides et 50 Mio au total.";
-      return;
-    }
+  function mailOptions(panel) {
+    const input=panel.querySelector("[data-gmail-attachments]"),area=panel.querySelector("textarea"),
+      files=Array.from(input.files||[]),total=files.reduce((sum,f)=>sum+f.size,0),body=area.value;
+    if(!body.trim()||body.length>30000)throw Error("Écris une réponse (30 000 caractères maximum).");
+    if(files.length>5||files.some(f=>!f.size)||total>TOTAL_MAX)throw Error("Maximum 5 pièces jointes non vides et 50 Mio au total.");
     const state=appearanceStates.get(panel);
-    if(state?.pending){status.textContent="Attends la fin de la préparation de l’image.";return;}
+    if(state?.pending)throw Error("Attends la fin de la préparation de l’image.");
     const chosen=panel.querySelector("[data-gmail-theme]")?.value;
     const theme=["default","custom","none"].includes(chosen)?chosen:"default";
-    if(theme==="custom"&&!state?.blob){status.textContent="Choisis une image ou le fond habituel.";return;}
-    busy = true;
-    button.disabled = true;
-    textarea.disabled = true;
-    input.disabled = true;
-    const originalLabel = button.textContent;
-    let attempted = false;
+    if(theme==="custom"&&!state?.blob)throw Error("Choisis une image ou le fond habituel.");
+    return {input,area,files,total,body,theme,background:state?.blob};
+  }
+  async function sendOne(api,m,progress) {
+    const {to,body,subject,files,total,theme,background}=m;
+    const linked=total>DIRECT_MAX;
+    let attempted=false;
     try {
-      button.textContent = "Envoi…";
-      const form = new FormData();
-      form.append("to", to);
-      form.append("body", body);
-      form.append("theme",theme);
-      if(theme==="custom")form.append("background",state.blob,"baleti-fond.jpg");
-      if (linked) {
-        status.textContent = "Préparation des fichiers volumineux…";
-        // Per-file checksum computed on the device; files are then streamed
-        // one at a time rather than bundled into a 50 MiB Worker multipart.
-        const metadata = [];
-        for (const file of files) {
-          const checksum = await crypto.subtle.digest("SHA-1", await file.arrayBuffer());
-          const sha1 = [...new Uint8Array(checksum)].map(v=>v.toString(16).padStart(2,"0")).join("");
+      const form=new FormData();
+      form.append("to",to);form.append("body",body);form.append("theme",theme);
+      if(subject)form.append("subject",subject);
+      if(typeof crypto!=="undefined"&&typeof crypto.randomUUID==="function")form.append("attempt",crypto.randomUUID());
+      if(theme==="custom")form.append("background",background,"baleti-fond.jpg");
+      if(linked) {
+        progress("Préparation des fichiers volumineux…");
+        const metadata=[];
+        for(const file of files) {
+          const checksum=await crypto.subtle.digest("SHA-1",await file.arrayBuffer());
+          const sha1=[...new Uint8Array(checksum)].map(v=>v.toString(16).padStart(2,"0")).join("");
           metadata.push({name:file.name,size:file.size,sha1});
         }
-        const prepared = await checkedFetch(api+"/api/admin/gmail/prepare",{
-          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({files:metadata})
-        });
-        if (typeof prepared.batch !== "string" || prepared.files?.length !== files.length ||
-            prepared.files.some(f=>typeof f.id !== "string")) throw Error("Préparation B2 invalide.");
-        for (let i=0;i<files.length;i++) {
-          status.textContent = "Transfert privé "+(i+1)+"/"+files.length+"…";
-          const params = new URLSearchParams({batch:prepared.batch,file:prepared.files[i].id});
-          await checkedFetch(api+"/api/admin/gmail/upload?"+params.toString(),{
-            method:"POST",headers:{"Content-Type":"application/octet-stream"},body:files[i]
-          });
+        const prepared=await checkedFetch(api+"/api/admin/gmail/prepare",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({files:metadata})});
+        if(typeof prepared.batch!=="string"||prepared.files?.length!==files.length||prepared.files.some(f=>typeof f.id!=="string"))throw Error("Préparation B2 invalide.");
+        for(let i=0;i<files.length;i++){
+          progress("Transfert privé "+(i+1)+"/"+files.length+"…");
+          const params=new URLSearchParams({batch:prepared.batch,file:prepared.files[i].id});
+          await checkedFetch(api+"/api/admin/gmail/upload?"+params.toString(),{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:files[i]});
         }
         form.append("batch",prepared.batch);
-      } else {
-        files.forEach(file=>form.append("attachments",file));
-      }
-      status.textContent = "Vérification du compte Balèti et envoi en cours…";
-      attempted = true;
-      const response = await fetch(api + "/api/admin/gmail/send", {
-        method:"POST",credentials:"include",body:form,cache:"no-store",redirect:"error"
-      });
-      const result = await response.json();
-      if (!response.ok || result?.ok !== true ||
-          result.sender !== SENDER || typeof result.messageId !== "string" || !result.messageId) {
-        status.textContent = result?.ok === false && typeof result.error === "string"
-          ? result.error
-          : "Envoi non confirmé. Vérifie les messages envoyés avant de réessayer.";
-        return;
-      }
-      status.textContent = "✓ Mail envoyé depuis " + SENDER + "." +
-        (linked ? " Liens privés valables 7 jours." : "");
-      input.value = "";
-    } catch (error) {
-      status.textContent = attempted
-        ? "Envoi non confirmé. Vérifie les messages envoyés avant de réessayer."
-        : (error?.message || "Préparation impossible.") + " Aucun mail n’a été envoyé.";
-    } finally {
-      button.disabled = false;
-      textarea.disabled = false;
-      input.disabled = false;
-      button.textContent = originalLabel;
-      busy = false;
+      }else files.forEach(f=>form.append("attachments",f));
+      progress("Vérification du compte Balèti et envoi en cours…");
+      attempted=true;
+      const response=await fetch(api+"/api/admin/gmail/send",{method:"POST",credentials:"include",body:form,cache:"no-store",redirect:"error"});
+      const result=await response.json();
+      if(!response.ok||result?.ok!==true||result.sender!==SENDER||typeof result.messageId!=="string"||!result.messageId)
+        return {ok:false,uncertain:result?.ok!==false||result.uncertain===true,error:result?.ok===false&&typeof result.error==="string"?result.error:"Envoi non confirmé. Vérifie les messages envoyés avant de réessayer."};
+      return {ok:true,historyRecorded:result.historyRecorded!==false};
+    }catch(error){
+      return {ok:false,uncertain:attempted,error:attempted?"Envoi non confirmé. Vérifie les messages envoyés avant de réessayer.":(error?.message||"Préparation impossible.")+" Aucun mail n’a été envoyé."};
     }
+  }
+  window.baletiSendGmail = async (button,api) => {
+    const panel=button.closest(".reply-panel"),status=panel?.querySelector("[data-gmail-status]");
+    if(!status||busy)return;
+    let options;
+    try{options=mailOptions(panel);}catch(e){status.textContent=e.message;return;}
+    busy=true;button.disabled=options.area.disabled=options.input.disabled=true;
+    const label=button.textContent;
+    try{
+      button.textContent="Envoi…";
+      const r=await sendOne(api,{...options,to:button.dataset.to},s=>status.textContent=s);
+      if(!r.ok){status.textContent=r.error;return;}
+      status.textContent="✓ Mail envoyé depuis "+SENDER+"."+(options.total>DIRECT_MAX?" Liens privés valables 7 jours.":"")+(r.historyRecorded?"":" Historique non confirmé : ne renvoie pas le message.");
+      options.input.value="";
+    }finally{
+      button.disabled=options.area.disabled=options.input.disabled=false;button.textContent=label;busy=false;
+    }
+  };
+
+  const MAX_RECIPIENTS=25;
+  function recipients(value) {
+    const list=[...new Set(String(value||"").trim().split(/[;,\s]+/).filter(Boolean).map(v=>v.toLowerCase()))];
+    if(!list.length)throw Error("Indique au moins une adresse e-mail.");
+    if(list.length>MAX_RECIPIENTS)throw Error("25 destinataires maximum par envoi groupé.");
+    for(const email of list){
+      const parts=email.split("@");
+      if(email.length>254||parts.length!==2||parts[0].length>64||
+        !/^[A-Za-z0-9!#$%&'*+\-/=?^_`{|}~]+(?:\.[A-Za-z0-9!#$%&'*+\-/=?^_`{|}~]+)*$/.test(parts[0])||
+        !/^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/.test(parts[1]))throw Error("Adresse invalide : "+email);
+    }
+    return list;
+  }
+  function personalBody(body,name) {
+    return body.replaceAll("{prénom}",String(name||"").trim().slice(0,60)).replace(/Bonjour +,/g,"Bonjour,");
+  }
+  async function sendGroup(api,options,list,names,progress) {
+    const outcomes=[];
+    for(const to of list){
+      const index=outcomes.length+1;
+      const body=personalBody(options.body,names.get(to));
+      const result=await sendOne(api,{...options,to,body},s=>progress(index,list.length,to,s));
+      outcomes.push({to,...result});
+      if(!result.ok||result.historyRecorded===false)break; // Never retry an uncertain or refused message automatically.
+    }
+    return outcomes;
+  }
+  // Stable author keys: verified coordinate strings, not just a shared first name.
+  window.baletiInboxGroups=function(messages,mode="priority",filter="all",query=""){
+    const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+    const search=norm(query).trim(),name=m=>String(m.prenom||"Visiteur");
+    const when=m=>{const s=String(m.date_creation||"").replace(" ","T");const t=Date.parse(s&&(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)?s:s+"Z"));return Number.isFinite(t)?t:0;};
+    const recent=(a,b)=>when(b)-when(a)||Number(b.id)-Number(a.id);
+    const alpha=(a,b)=>name(a).localeCompare(name(b),"fr",{sensitivity:"base"});
+    const rows=messages.filter(m=>(filter==="all"||filter==="new"&&!Number(m.lu)||filter==="pending"&&!Number(m.treated)||filter==="done"&&!!Number(m.treated))&&
+      (!search||[m.prenom,m.contact,m.message,m.attachment_name].some(v=>norm(v).includes(search))));
+    if(mode==="priority"){
+      const groups=[{key:"priority:new",label:"Nouveaux messages",rows:[]},{key:"priority:pending",label:"Messages lus à traiter",rows:[]},{key:"priority:done",label:"Messages traités",rows:[]}];
+      for(const m of rows.sort(recent))groups[!Number(m.lu)?0:!Number(m.treated)?1:2].rows.push(m);
+      return groups.filter(g=>g.rows.length);
+    }
+    if(mode==="author"){
+      const map=new Map();
+      for(const m of rows.sort(recent)){
+        const c=window.baletiReplyCoords(m.contact),raw=String(m.contact||"").trim().toLowerCase();
+        const key="author:"+(c.email||c.phone||raw||"message-"+m.id);
+        if(!map.has(key))map.set(key,{key,label:name(m)+(c.email?" · "+c.email:c.phone?" · "+c.phone:""),rows:[]});
+        map.get(key).rows.push(m);
+      }
+      return [...map.values()].sort((a,b)=>a.label.localeCompare(b.label,"fr",{sensitivity:"base"}));
+    }
+    rows.sort(mode==="oldest"?(a,b)=>recent(b,a):mode==="name-asc"?(a,b)=>alpha(a,b)||recent(a,b):mode==="name-desc"?(a,b)=>alpha(b,a)||recent(a,b):recent);
+    return rows.length?[{key:"flat",label:"",rows}]:[];
+  };
+  window.baletiRecipientList=recipients;
+  window.baletiPersonalBody=personalBody;
+  window.baletiSendGroup=sendGroup;
+
+  window.baletiOpenComposer=function(api,presets=[],onSent=()=>{},directory=[]){
+    if(busy)return;
+    const old=document.getElementById("baletiComposer");if(old?.open)return;if(old)old.remove();
+    const names=new Map(),initial=[];
+    for(const p of [...presets,...directory]){const email=String(p.email||"").trim().toLowerCase();if(email&&!names.has(email))names.set(email,String(p.name||""));}
+    for(const p of presets){const email=String(p.email||"").trim().toLowerCase();if(email&&!initial.includes(email))initial.push(email);}
+    const dialog=document.createElement("dialog");dialog.id="baletiComposer";dialog.className="ba-dialog";dialog.setAttribute("aria-labelledby","baletiComposerTitle");
+    dialog.style.cssText="box-sizing:border-box;width:min(760px,94vw);max-height:90vh;overflow:auto;background:#f4f0e7;color:#17130d;border:1px solid #62594c;padding:20px;box-shadow:0 12px 40px #0004";
+    dialog.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 id="baletiComposerTitle" style="margin:0;font:28px Georgia,serif">Nouveau message</h2><button type="button" data-compose-close aria-label="Fermer">×</button></div>'+
+      '<label style="display:block;margin:12px 0">Destinataires<textarea data-compose-to rows="2" placeholder="adresse@example.fr" style="box-sizing:border-box;width:100%;margin-top:5px;font:16px Arial"></textarea></label>'+
+      '<small data-compose-count role="status"></small><label style="display:block;margin:10px 0">Objet<input data-compose-subject maxlength="150" style="box-sizing:border-box;width:100%;font:16px Arial" value="Balèti Sauvage Montpellier"></label>'+
+      '<small>Chaque destinataire reçoit son propre mail. Le texte {prénom} est remplacé par le prénom connu, sinon laissé vide.</small>'+
+      window.baletiReplyBox("","compose","", "", true)+
+      '<div data-compose-results aria-live="polite"></div><button type="button" data-compose-save hidden>Ajouter les adresses envoyées aux contacts (sans inscription)</button>';
+    document.body.append(dialog);
+    const panel=dialog.querySelector(".reply-panel"),to=dialog.querySelector("[data-compose-to]"),subject=dialog.querySelector("[data-compose-subject]"),
+      send=panel.querySelector('[data-channel="gmail"]'),status=panel.querySelector("[data-gmail-status]"),close=dialog.querySelector("[data-compose-close]"),count=dialog.querySelector("[data-compose-count]"),results=dialog.querySelector("[data-compose-results]"),save=dialog.querySelector("[data-compose-save]");
+    wireAppearance(panel,api);send.style.cssText="background:#24543f;color:white;border:1px solid #24543f;padding:12px 18px;font-weight:bold";
+    to.value=initial.join("\n");
+    function refreshCount(){try{const n=recipients(to.value).length;count.textContent=n+" destinataire(s) · 25 maximum";send.disabled=busy;}catch(e){count.textContent=to.value.trim()?e.message:"25 destinataires maximum";send.disabled=true;}}
+    to.addEventListener("input",refreshCount);refreshCount();
+    close.onclick=()=>{if(!busy)dialog.close();};dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
+    dialog.addEventListener("close",()=>dialog.remove());
+    let savedRecipients=[];
+    save.onclick=async()=>{
+      save.disabled=true;let done=0;
+      try{for(const email of savedRecipients){await checkedFetch(api+"/api/admin/gmail/contact",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,prenom:names.get(email)||""})});done++;}
+        save.textContent=done+" adresse(s) enregistrée(s) sans inscription.";
+      }catch(e){save.textContent=done+" ajout(s). "+e.message;save.disabled=false;}
+    };
+    send.onclick=async()=>{
+      if(busy)return;
+      let list,options;
+      try{list=recipients(to.value);options=mailOptions(panel);if(!subject.value.trim()||subject.value.length>150||/[\r\n]/.test(subject.value))throw Error("Indique un objet valide (150 caractères maximum).");}
+      catch(e){status.textContent=e.message;return;}
+      // Freeze the composer during the operation, including optional appearance.
+      busy=true;const controls=[...dialog.querySelectorAll("button,input,textarea,select")],previous=controls.map(c=>c.disabled);controls.forEach(c=>c.disabled=true);
+      const label=send.textContent;send.textContent="Envoi…";results.replaceChildren();save.hidden=true;savedRecipients=[];
+      try{
+        const outcomes=await sendGroup(api,{...options,subject:subject.value.trim()},list,names,(i,n,email,step)=>status.textContent=i+"/"+n+" — "+email+" : "+step);
+        const sent=outcomes.filter(r=>r.ok),unknown=outcomes.filter(r=>r.uncertain),failed=outcomes.filter(r=>!r.ok&&!r.uncertain);
+        savedRecipients=sent.map(r=>r.to);
+        status.textContent=sent.length+" sur "+list.length+" envoi(s) confirmé(s)."+(unknown.length?" Envoi incertain : vérifie Gmail ou l’historique avant toute nouvelle tentative.":"");
+        for(const r of outcomes){
+          const line=document.createElement("p");line.style.cssText="margin:5px 0;font-size:13px;overflow-wrap:anywhere";
+          line.textContent=r.to+" — "+(r.ok?(r.historyRecorded?"Envoyé":"Envoyé (historique non confirmé)"):r.error);results.append(line);
+        }
+        for(const address of list.slice(outcomes.length)){const line=document.createElement("p");line.textContent=address+" — Non tenté";results.append(line);}
+        // Never leave confirmed or uncertain recipients selected for an accidental duplicate.
+        const excluded=new Set([...sent,...unknown].map(r=>r.to));to.value=list.filter(email=>!excluded.has(email)).join("\n");
+        if(sent.length===list.length)options.input.value="";
+        if(savedRecipients.length){save.hidden=false;save.textContent="Ajouter les adresses envoyées aux contacts (sans inscription)";save.disabled=false;}
+        try{onSent();}catch{}
+      }finally{
+        controls.forEach((c,i)=>c.disabled=previous[i]);busy=false;send.textContent=label;refreshCount();
+      }
+    };
+    dialog.showModal();to.focus();
   };
 })();

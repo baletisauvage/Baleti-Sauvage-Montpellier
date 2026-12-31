@@ -58,6 +58,7 @@
       .contact details {
         width: 100%;
       }
+      .contact.mail-selectable{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:start}.contact.mail-selectable>details{min-width:0}.contact-mail-check{display:flex;align-items:center;justify-content:center;min-height:54px}.contact-mail-check input,#contactSelectAll{width:18px;height:18px;accent-color:#24543f}.contact-mail-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}.contact-mail-tools button{background:#24543f;color:white;border-color:#24543f}[hidden]{display:none!important}
       .contact summary {
         cursor: pointer;
         list-style: none;
@@ -156,7 +157,7 @@
         }
       }
 </style
-    ><link rel="stylesheet" href="admin-common.css?v=phase6-4" id="baleti-admin-ui"><script src="admin-common.js?v=phase6-4"></script><script src="admin-gmail.js?v=mail-theme-2"></script><style>
+    ><link rel="stylesheet" href="admin-common.css?v=phase6-4" id="baleti-admin-ui"><script src="admin-common.js?v=phase6-4"></script><script src="admin-gmail.js?v=inbox-1"></script><style>
       .contact.inactive {
         opacity: 1;
       }
@@ -237,7 +238,7 @@
           ><button data-filter="all">TOUS</button
           ><button data-filter="messages">ISSUS DES MESSAGES</button
           ><button data-filter="noconsent">NON ACTIFS</button></div
-        ><div id="status" class="status"></div></section
+        ><div class="contact-mail-tools"><button type="button" id="contactNewMessage">＋ Nouveau message</button><label><input type="checkbox" id="contactSelectAll"> Sélectionner les contacts affichés avec e-mail</label><span id="contactMailCount"></span><button type="button" id="contactBulkMail" hidden>Message groupé</button></div><div id="status" class="status"></div></section
       ><section class="card"><div id="list"></div></section></main
     ><script>
       const API = "https://baleti-sauvage.baletisauvage.workers.dev",
@@ -249,6 +250,12 @@
         people = [],
         filter = "pending",
         query = "";
+      const contactSelected=new Map();let mailRows=[];
+      function updateContactMail(){const select=document.getElementById("contactSelectAll"),button=document.getElementById("contactBulkMail"),count=document.getElementById("contactMailCount");const n=contactSelected.size;select.checked=mailRows.length>0&&n===mailRows.length;select.indeterminate=n>0&&n<mailRows.length;select.disabled=!mailRows.length;count.textContent=n?n+" sélectionné(s)":"";button.hidden=n<1;button.textContent=n>1?"Message groupé ("+n+")":"Écrire au contact";}
+      function contactMailDirectory(){return people.flatMap(p=>p.emails.map(email=>({email,name:p.prenom})));}
+      document.getElementById("contactNewMessage").onclick=()=>window.baletiOpenComposer(API,[],()=>{},contactMailDirectory());
+      document.getElementById("contactBulkMail").onclick=()=>window.baletiOpenComposer(API,[...contactSelected.values()],()=>{},contactMailDirectory());
+      document.getElementById("contactSelectAll").onchange=e=>{contactSelected.clear();if(e.target.checked)for(const p of mailRows)contactSelected.set(p.email,p);L.querySelectorAll("[data-contact-mail]").forEach(c=>c.checked=contactSelected.has(c.dataset.contactMail));updateContactMail();};
       async function call(p, o = {}) {
         return window.baletiApi(API + p, o, {"redirect401":true,"checkOk":"false"});
       }
@@ -393,6 +400,8 @@
           " personne(s) regroupée(s) — " +
           people.filter((x) => !x.cs.length && x.ms.length).length +
           " issue(s) uniquement des messages";
+        mailRows=[...new Map(rows.filter(r=>r.emails[0]).map(r=>[r.emails[0],{email:r.emails[0],name:r.prenom||""}])).values()];
+        for(const email of contactSelected.keys())if(!mailRows.some(r=>r.email===email))contactSelected.delete(email);
         L.innerHTML = rows.length
           ? rows
               .map((x, i) => {
@@ -405,8 +414,8 @@
                 );
                 return (
                   '<article class="contact ' +
-                  (x.active ? "" : "inactive") +
-                  '"><details data-row="' +
+                  (x.active ? "" : "inactive") + (x.emails[0]?" mail-selectable":"") +
+                  '">'+(x.emails[0]?'<label class="contact-mail-check"><input type="checkbox" aria-label="Sélectionner '+esc(x.prenom||x.emails[0])+'" data-contact-mail="'+esc(x.emails[0])+'" '+(contactSelected.has(x.emails[0])?"checked":"")+'></label>':"")+'<details data-row="' +
                   i +
                   '" data-key="' +
                   esc(key) +
@@ -438,6 +447,7 @@
               })
               .join("")
           : '<div class="empty">Aucun contact dans cette vue.</div>';
+        L.querySelectorAll("[data-contact-mail]").forEach(c=>c.onchange=()=>{const email=c.dataset.contactMail;if(c.checked){const p=mailRows.find(r=>r.email===email);if(p)contactSelected.set(email,p);}else contactSelected.delete(email);updateContactMail();});updateContactMail();
         for (const node of L.querySelectorAll("details[data-row]")) {
           const fill = () => {
             if (!node.open || node.querySelector(".contact-detail")) return;
