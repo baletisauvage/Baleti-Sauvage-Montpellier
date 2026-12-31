@@ -115,6 +115,15 @@ test("Corbeille privée : cycle de vie, pièces jointes, concurrence et expirati
     assert(row(4));assert(row(5));assert.deepEqual(await trash(),[]);
   });
   await t.test("Ancien client : suppression définitive explicite conservée",async()=>{await j(await post("/api/messages/delete",{id:4}));assert.equal(row(4),undefined);assert(row(5));});
+  await t.test("Sélection importante et pagination : toutes les entrées restent récupérables",async()=>{
+    const ids=Array.from({length:151},(_,i)=>100+i);ids.forEach(id=>add(id));
+    const before=called;
+    const r=await j(await post("/api/messages/trash",{ids}));assert.equal(r.moved,151);
+    const first=await j(await get("/api/messages/trash")),last=await j(await get("/api/messages/trash?page=4"));
+    assert.equal(first.total,151);assert.equal(first.items.length,50);assert.equal(last.items.length,1);assert.equal(last.items[0].id,100);
+    assert.equal((await get("/api/messages/trash?page=0")).status,400);
+    assert.deepEqual(await inbox(),[5]);assert.equal(called,before);
+  });
 });
 test("Chromium mobile : corbeille chargée à la demande, restauration et confirmation",{skip:process.env.RUN_BROWSER_TESTS!=="1"},async()=>{
   const {chromium}=require("playwright");
@@ -155,7 +164,7 @@ test("Chromium mobile : corbeille chargée à la demande, restauration et confir
     await move();
     await page.getByRole("button",{name:"Restaurer",exact:true}).click();
     await page.getByText("Message restauré.",{exact:false}).waitFor();
-    await page.getByRole("button",{name:"Reçus",exact:true}).click();
+    await page.locator('[data-mail-view="received"]').click();
     await page.locator(".msg").first().waitFor();
     // Existing inbox preserves expansion on restore.
     if(await page.locator(".msg details").getAttribute("open")!==null)await page.locator(".msg details > summary").click();

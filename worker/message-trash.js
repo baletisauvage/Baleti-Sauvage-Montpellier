@@ -16,9 +16,14 @@ async function listTrash(DB, page) {
 
 async function moveToTrash(DB, ids) {
   const now = nowSeconds();
-  const results = await DB.batch(ids.map(id => DB.prepare(
-    "UPDATE messages SET trashed_at=? WHERE id=? AND trashed_at IS NULL AND purge_started IS NULL"
-  ).bind(now,id)));
+  const statements=[];
+  for(let i=0;i<ids.length;i+=50){
+    const part=ids.slice(i,i+50);
+    statements.push(DB.prepare(
+      "UPDATE messages SET trashed_at=? WHERE trashed_at IS NULL AND purge_started IS NULL AND id IN ("+part.map(()=>"?").join(",")+")"
+    ).bind(now,...part));
+  }
+  const results = await DB.batch(statements);
   return results.reduce((sum,r)=>sum+Number(r.meta.changes||0),0);
 }
 

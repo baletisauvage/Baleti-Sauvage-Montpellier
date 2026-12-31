@@ -12,9 +12,16 @@ async function ensureColumns(DB, t, defs) {
   const i = await DB.prepare(`PRAGMA table_info('${t}')`).all(),
     n = new Set((i.results || []).map((c) => String(c.name)));
 
-  for (const [k, d] of Object.entries(defs))
-    if (!n.has(k))
+  for (const [k, d] of Object.entries(defs)) {
+    if (n.has(k)) continue;
+    try {
       await DB.prepare(`ALTER TABLE ${t} ADD COLUMN ${k} ${d}`).run();
+    } catch (error) {
+      // Another Worker isolate can finish the same migration concurrently.
+      const current = await DB.prepare(`PRAGMA table_info('${t}')`).all();
+      if (!(current.results || []).some(c => String(c.name) === k)) throw error;
+    }
+  }
 }
 
 
