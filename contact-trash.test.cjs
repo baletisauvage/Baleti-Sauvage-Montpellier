@@ -194,7 +194,7 @@ test("Chromium mobile : corbeille des contacts, destinataires exclus, restaurati
     await page.locator("#newMessage").click();
     await page.locator("#baletiComposer").waitFor();
     assert.equal(await page.locator("[data-compose-contact]").count(),1);
-    assert.match(await page.locator("[data-compose-contact]").innerText(),/Basile/);
+    assert.equal(await page.locator("[data-compose-contact]").getAttribute("aria-label"),"Basile — basile@example.invalid");
     await page.locator("[data-compose-close]").click();
     await page.goto(site+"/admin-contacts.html");
     await page.locator("#list .contact").first().waitFor();
