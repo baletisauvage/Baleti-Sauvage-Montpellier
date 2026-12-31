@@ -87,7 +87,9 @@ test('Chromium mobile : géométrie, ressources, navigation tactile et focus',{s
   const {chromium}=require('playwright');
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
   const site='https://baletisauvage.github.io',api='https://baleti-sauvage.baletisauvage.workers.dev';
-  const date=new Date().getFullYear()+'-01-01';
+  // Fixed Paris-calendar date keeps the gallery fixture independent of New Year's Eve and seasonal overlays.
+  const fixtureNow=new Date('2027-02-01T10:00:00+01:00');
+  const date='2027-01-01';
   const payload={ok:true,settings:{mode:'sat',baletiText:'Présentation témoin',links:[]},overrides:[],photos:[{titre:'Photo témoin',datePhoto:date,url:site+'/assets/menu.webp'}],videos:[],papers:[]};
   const before=fs.readFileSync(baselinePath,'utf8');
   const report={};
@@ -112,6 +114,8 @@ test('Chromium mobile : géométrie, ressources, navigation tactile et focus',{s
           }
           return route.abort(); // No live network, analytics or user data.
         });
+        // Freeze the calendar only; preserve real PerformanceNavigationTiming measurements.
+        await context.addInitScript(fixed=>{const NativeDate=Date;window.Date=new Proxy(NativeDate,{construct:(target,args)=>Reflect.construct(target,args.length?args:[fixed]),apply:()=>new NativeDate(fixed).toString(),get:(target,prop,receiver)=>prop==='now'?()=>fixed:Reflect.get(target,prop,receiver)});},fixtureNow.getTime());
         const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
         const layout=selectors=>page.evaluate(sel=>({
           viewport:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,
