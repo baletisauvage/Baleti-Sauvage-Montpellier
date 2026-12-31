@@ -11,7 +11,7 @@ import { API_ORIGIN, PHOTO_MANIFEST, VIDEO_MANIFEST, PAPER_MANIFEST } from "./wo
 import { v71B2Auth, v71GalleryPut, v71GalleryDelete, v71MediaCopy, attachmentPut, attachmentGet, attachmentDelete, storageReport } from "./worker/storage.js";
 import { ensureInitialized, settings, save, overrides, locations, messages } from "./worker/database.js";
 import { safe, hash, auth, rateKey, reserveLoginAttempt } from "./worker/auth.js";
-import { SITE, headers, json, apiError } from "./worker/http.js";
+import { SITE, headers, json, apiError, secureResponse } from "./worker/http.js";
 import { validHttpUrl, cleanLinks, validEmail, normalizePhone, coordsOK } from "./worker/validation.js";
 
 
@@ -56,6 +56,11 @@ var worker_default = {
       await purgeForum(env);
   },
   async fetch(request, env) {
+    return secureResponse(await handleRequest(request, env));
+  },
+};
+
+async function handleRequest(request, env) {
     if (new URL(request.url).pathname === "/api/gmail/download" && request.method === "GET")
       return downloadLinkedFile(request, env);
     if (new URL(request.url).pathname.startsWith("/api/forum")) {
@@ -2352,7 +2357,6 @@ var worker_default = {
         500,
       );
     }
-  },
-};
+}
 
 export { worker_default as default };
