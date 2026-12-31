@@ -40,7 +40,6 @@
       #baleti-voeux-2027 img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:#17151a;}
       #baleti-voeux-2027 figcaption{padding:9px 10px 10px;background:#17151a;color:#ffe1a0;}
       #baleti-voeux-2027 .voeux-message{display:block;font:800 clamp(19px,4.7vw,43px)/1.12 Georgia,serif;text-wrap:balance;letter-spacing:-.02em;}
-      #baleti-voeux-2027 .voeux-credit{display:block;color:#e5dfd3;font:12px/1.35 Arial,sans-serif;margin-top:5px;}
       #baleti-voeux-2027 .voeux-close{pointer-events:auto;position:absolute;top:7px;right:7px;display:grid;place-items:center;width:44px;height:44px;border:1px solid #fff9;border-radius:50%;background:#17151ae8;color:white;font:30px/1 Arial,sans-serif;padding:0;cursor:pointer;}
       #baleti-voeux-2027 .voeux-close:focus-visible{outline:3px solid #ffe1a0;outline-offset:3px;}
       @keyframes baleti2027dance{0%{opacity:0;transform:translate3d(-105vw,11vh,0) rotate(-9deg) scale(.82)}12%{opacity:1}24%{opacity:1;transform:translate3d(0,-2vh,0) rotate(2deg) scale(1)}33%{transform:translate3d(0,0,0) rotate(-1deg)}43%,74%{opacity:1;transform:translate3d(0,0,0) rotate(0)}82%{opacity:1;transform:translate3d(3vw,-2vh,0) rotate(-2deg)}100%{opacity:0;transform:translate3d(105vw,-12vh,0) rotate(9deg) scale(.82)}}
@@ -56,10 +55,7 @@
     const message = document.createElement('strong');
     message.className = 'voeux-message';
     message.textContent = '2027, tout est possible !';
-    const credit = document.createElement('small');
-    credit.className = 'voeux-credit';
-    credit.textContent = 'Image satirique générée par IA';
-    caption.append(message, credit);
+    caption.append(message);
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'voeux-close';
