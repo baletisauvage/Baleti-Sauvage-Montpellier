@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -23,7 +23,7 @@ jobs:
             npx playwright install --with-deps chromium
           fi
       - name: Save homepage baseline
-        run: git show HEAD^:index.html > /tmp/voeux-before.html
+        run: git show HEAD~2:index.html > /tmp/voeux-before.html
       - name: Browser and public homepage regression
         env:
           RUN_BROWSER_TESTS: '1'
