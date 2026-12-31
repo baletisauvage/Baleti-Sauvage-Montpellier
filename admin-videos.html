@@ -166,6 +166,13 @@
           font-size: 34px;
         }
       }
+      /* Keep the action area stable during mobile editing: moving focus
+         from an input to Save must not make the fixed nav cover the button. */
+      @media (max-width: 700px) {
+        body:has(#panel-gallery.active details.item[open]) .ba-bottom {
+          display: none !important;
+        }
+      }
       #videoYears {
         display: flex;
         flex-wrap: wrap;
