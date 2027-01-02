@@ -38,7 +38,7 @@ test('Apparence Gmail : accès privé, MIME HTML et texte, fond global et ponctu
     });
     await t.test('défaut : images publiques sans fichier joint, texte échappé et MIME alternatif',async()=>{
       const status=await get('/api/admin/gmail/theme');assert.equal(status.status,200);assert.equal((await status.json()).background,null);
-      const r=await send('default',null,true);assert.equal(r.status,200);assert.match(raw,/^From: baletisauvage@gmail.com\r\n/);
+      const r=await send('default',null,true);assert.equal(r.status,200);assert.equal(raw.split('\r\n')[0],'From: =?UTF-8?B?'+Buffer.from('Balèti Sauvage Montpellier').toString('base64')+'?= <baletisauvage@gmail.com>');
       const plain=part(raw,'text/plain').bytes.toString(),rich=part(raw,'text/html').bytes.toString();
       assert.match(plain,/Bonjour <script>alert\(1\)<\/script>/);assert.match(plain,/https:\/\/baletisauvage\.github\.io\/Baleti-Sauvage-Montpellier\//);
       assert.match(rich,/&lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; é/);assert(!rich.includes('<script>'));assert.match(rich,/href="https:\/\/baletisauvage\.github\.io\/Baleti-Sauvage-Montpellier\/"/);
@@ -69,6 +69,17 @@ test('Apparence Gmail : accès privé, MIME HTML et texte, fond global et ponctu
       assert.equal((await send('custom',Buffer.from(DEFAULT_BACKGROUND,'base64'))).status,200);assert.equal(part(raw,'image/jpeg').bytes.toString('base64'),DEFAULT_BACKGROUND);
       assert.equal((await (await get('/api/admin/gmail/theme')).json()).background,custom);
     });
+    await t.test('mode texte simple : sans HTML ni lien automatique, même avec un fond enregistré',async()=>{
+      const body='Bonjour <script>alert(1)</script> & é\r\nMerci';
+      assert.equal((await send('plain')).status,200);
+      assert.equal(leaves(raw).length,1);assert.equal(part(raw,'text/plain').bytes.toString(),body);
+      assert.doesNotMatch(raw,/multipart\/alternative|text\/html|Content-Type: image\//);
+      assert.equal((await send('plain',null,true)).status,200);
+      assert.equal(leaves(raw).length,2);assert.equal(part(raw,'text/plain').bytes.toString(),body);
+      assert.equal(part(raw,'application/octet-stream').bytes.toString(),'témoin');
+      assert.doesNotMatch(raw,/multipart\/alternative|text\/html|Content-Type: image\//);
+      assert.equal((await (await get('/api/admin/gmail/theme')).json()).background,custom);
+    });
     await t.test('sans fond conserve le favicon et le pied de mail ; rétablissement du défaut',async()=>{
       assert.equal((await send('none')).status,200);assert.equal(leaves(raw).length,2);assert.match(part(raw,'text/html').bytes.toString(),/assets\/icon-180\.png/);
       assert.equal((await post('/api/admin/gmail/theme?reset=1')).status,200);
@@ -77,7 +88,7 @@ test('Apparence Gmail : accès privé, MIME HTML et texte, fond global et ponctu
     await t.test('refus des fichiers et modes invalides avant émission',async()=>{
       const n=sent;assert.equal((await post('/api/admin/gmail/theme',Buffer.from('x'),'image/jpeg')).status,400);
       assert.equal((await post('/api/admin/gmail/theme',new Uint8Array(256*1024+1),'image/jpeg')).status,413);
-      assert.equal((await send('unknown')).status,400);assert.equal((await send('custom',Buffer.from('x'))).status,400);assert.equal((await send('none',Buffer.from(custom,'base64'))).status,400);assert.equal((await send('banner',Buffer.from(custom,'base64'))).status,400);assert.equal((await send('site',Buffer.from(custom,'base64'))).status,400);assert.equal(sent,n);
+      assert.equal((await send('unknown')).status,400);assert.equal((await send('custom',Buffer.from('x'))).status,400);assert.equal((await send('none',Buffer.from(custom,'base64'))).status,400);assert.equal((await send('plain',Buffer.from(custom,'base64'))).status,400);assert.equal((await send('banner',Buffer.from(custom,'base64'))).status,400);assert.equal((await send('site',Buffer.from(custom,'base64'))).status,400);assert.equal(sent,n);
     });
   }finally{global.fetch=old;db.close();}
 });
@@ -94,7 +105,7 @@ test("Aperçu DOM : mise en page, texte et contraste en mode sans fond",async()=
   const node=props=>({style:{},...props});
   const details=node({tagName:"DETAILS",open:true}),select=node({value:"default"}),file=node({files:[]}),preview=node({}),message=node({}),footer=node({}),notice=node({}),area=node({value:"Bonjour !",addEventListener(){}}),save=node({}),reset=node({});
   const nodes={"[data-gmail-appearance]":details,"[data-gmail-theme]":select,"[data-gmail-background]":file,"[data-gmail-preview]":preview,"[data-gmail-preview-text]":message,"[data-gmail-preview-link]":footer,"[data-gmail-theme-status]":notice,"textarea":area,"[data-gmail-save-theme]":save,"[data-gmail-reset-theme]":reset};
-  const banner=node({hidden:true});nodes["[data-gmail-preview-banner]"]=banner;
+  const banner=node({hidden:true}),graphics=node({hidden:false}),plain=node({hidden:true}),plainNote=node({hidden:true});nodes["[data-gmail-preview-banner]"]=banner;nodes["[data-gmail-graphics]"]=graphics;nodes["[data-gmail-preview-plain]"]=plain;nodes["[data-gmail-plain-note]"]=plainNote;
   const panel={querySelector:q=>nodes[q]},button={dataset:{channel:"gmail"},closest:()=>panel},root={querySelectorAll:()=>[button]};
   const window={};const ctx={window,fetch:async()=>Response.json({ok:true,background:null})};
   vm.runInNewContext(fs.readFileSync("admin-gmail.js","utf8"),ctx);
@@ -116,6 +127,9 @@ test("Aperçu DOM : mise en page, texte et contraste en mode sans fond",async()=
   assert.equal(message.style.color,"#21392e");
   assert.equal(footer.style.color,"#21392e");
   assert.equal(footer.style.backgroundColor,"transparent");
+  select.value="plain";select.onchange();
+  assert.equal(graphics.hidden,true);assert.equal(plain.hidden,false);assert.equal(plainNote.hidden,false);assert.equal(plain.textContent,"Bonjour !");assert.equal(file.disabled,true);
+  select.value="site";select.onchange();assert.equal(graphics.hidden,false);assert.equal(plain.hidden,true);assert.equal(file.disabled,false);
 });
 
 test('Chromium : un clic réel et aperçu facultatif, choix ponctuel et fond habituel', {skip:process.env.RUN_BROWSER_TESTS!== '1'}, async()=>{
@@ -145,9 +159,11 @@ test('Chromium : un clic réel et aperçu facultatif, choix ponctuel et fond hab
     const details=page.locator('[data-gmail-appearance]'),send=page.getByRole('button',{name:'Envoyer Gmail'});
     assert.equal(await details.getAttribute('open'),null);assert.equal(themeGets,0);
     await send.click();await page.getByText('Mail envoyé depuis baletisauvage@gmail.com.',{exact:false}).waitFor();
-    assert.equal(sends.length,1);assert.match(sends[0],/name="theme"\r\n\r\ndefault/);assert.equal(themeGets,0);
-    await details.locator('summary').click();await page.waitForFunction(()=>document.querySelector('[data-gmail-preview]').style.backgroundImage.includes('site-bg.jpg'));
-    assert.equal(await page.locator('[data-gmail-theme]').inputValue(),'default');
+    assert.equal(sends.length,1);assert.match(sends[0],/name="theme"\r\n\r\nplain/);assert.equal(themeGets,0);
+    await details.locator('summary').click();assert.equal(await page.locator('[data-gmail-theme]').inputValue(),'plain');
+    assert(await page.locator('[data-gmail-preview-plain]').isVisible());assert(!(await page.locator('[data-gmail-preview]').isVisible()));assert.equal(themeGets,0);
+    await page.locator('[data-gmail-theme]').selectOption('default');await page.waitForFunction(()=>document.querySelector('[data-gmail-preview]').style.backgroundImage.includes('site-bg.jpg'));
+    assert.equal(await page.locator('[data-gmail-theme]').inputValue(),'default');assert(await page.locator('[data-gmail-preview]').isVisible());assert(!(await page.locator('[data-gmail-preview-plain]').isVisible()));
     if(process.env.GMAIL_PREVIEW_SCREENSHOT)await page.locator('[data-gmail-preview]').screenshot({path:process.env.GMAIL_PREVIEW_SCREENSHOT});
     await page.locator('[data-gmail-background]').setInputFiles({name:'fond.jpg',mimeType:'image/jpeg',buffer:Buffer.from(custom,'base64')});
     await page.getByText('Image prête pour ce mail.').waitFor();

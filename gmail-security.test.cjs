@@ -90,7 +90,9 @@ test("Gmail sécurisé — serveur et garde d’accès", async t => {
       const res = await gmailSend(message(f=>f.append("attachments",new File(["contenu"],"pièce.txt"))),env);
       assert.equal(res.status,200); assert.equal((await res.json()).sender,SENDER);
       assert.equal(sendCalls(),1);
-      assert.match(rawMime,/^From: baletisauvage@gmail.com\r\nTo: test\+mail@example.invalid\r\n/);
+      assert.equal(rawMime.split("\r\n")[0],"From: =?UTF-8?B?"+Buffer.from("Balèti Sauvage Montpellier").toString("base64")+"?= <baletisauvage@gmail.com>");
+      assert.equal(rawMime.split("\r\n")[1],"To: test+mail@example.invalid");
+      const date=rawMime.match(/^Date: (.+)\r$/m)?.[1];assert(date?.endsWith("+0000"));assert(Math.abs(Date.parse(date)-Date.now())<10000);
       assert.match(rawMime,/Content-Type: multipart\/mixed/);
       assert.match(rawMime,/filename\*=UTF-8''pi%C3%A8ce.txt/);
       assert.match(rawMime,/Y29udGVudQ==/);

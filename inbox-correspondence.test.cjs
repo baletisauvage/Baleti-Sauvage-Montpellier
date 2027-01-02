@@ -114,7 +114,7 @@ test("Historique D1 privé, objet RFC 2047, refus doublons et contacts sans cons
     const login=await post("/api/login",JSON.stringify({password:"fake-local"}),"application/json");assert.equal(login.status,200);cookie=login.headers.get("set-cookie").split(";")[0];
     const id=webcrypto.randomUUID();
     assert.equal((await send(id,"one@example.invalid","Événement Balèti")).status,200);
-    assert.match(raw,/^From: baletisauvage@gmail.com\r\nTo: one@example.invalid\r\n/);assert.match(raw,/Subject: =\?UTF-8\?B\?/);assert(!/\r\n(?:Cc|Bcc):/.test(raw));
+    assert.equal(raw.split("\r\n")[0],"From: =?UTF-8?B?"+Buffer.from("Balèti Sauvage Montpellier").toString("base64")+"?= <baletisauvage@gmail.com>");assert.equal(raw.split("\r\n")[1],"To: one@example.invalid");assert.match(raw,/Subject: =\?UTF-8\?B\?/);assert(!/\r\n(?:Cc|Bcc):/.test(raw));
     assert.equal((await send(id,"one@example.invalid","Événement Balèti")).status,409);assert.equal(sends,1);
     assert.equal((await send(webcrypto.randomUUID(),"two@example.invalid","Injection\r\nBcc: other@example.invalid")).status,400);assert.equal(sends,1);
     mode="unknown";assert.equal((await send(webcrypto.randomUUID(),"two@example.invalid","Sujet")).status,502);assert.equal(sends,2);
@@ -132,7 +132,7 @@ test("Historique D1 privé, objet RFC 2047, refus doublons et contacts sans cons
 test("Les pages d’administration compilent et les commandes principales sont présentes",()=>{
   for(const name of ["admin-messages.html","admin-contacts.html"]){
     const src=fs.readFileSync(name,"utf8");for(const m of src.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script\s*>/g))assert.doesNotThrow(()=>new Function(m[1]));
-    assert.match(src,/admin-gmail\.js\?v=group-contacts-1/);
+    assert.match(src,/admin-gmail\.js\?v=mail-plain-20270102/);
     assert.match(src,/baletiOpenComposer/);
   }
   const src=fs.readFileSync("admin-messages.html","utf8");assert.match(src,/id="inboxSort"/);assert.match(src,/data-inbox="new"/);assert.match(src,/id="sentView"/);assert.match(src,/id="bulkMail"/);assert.match(src,/localStorage\.setItem\("baleti-inbox-sort"/);
@@ -196,7 +196,7 @@ test("Chromium : liste compacte, tri mémorisé, nouveau message, envoi groupé 
     await page.locator("#baletiComposer [data-channel='gmail']").click();
     await page.getByText("2 sur 2 envoi(s) confirmé(s).",{exact:true}).waitFor();assert.equal(sent.length,2);
     const e=sent.find(s=>s.includes("elodie@example.invalid")),c=sent.find(s=>s.includes("camille@example.invalid"));
-    assert(e&&c);assert(!e.includes("camille@example.invalid"));assert(!c.includes("elodie@example.invalid"));assert(e.includes("Bonjour Lodie, test"));assert(c.includes("Bonjour Camille, test"));
+    assert(e&&c);assert.match(e,/name="theme"\r\n\r\nplain/);assert.match(c,/name="theme"\r\n\r\nplain/);assert(!e.includes("camille@example.invalid"));assert(!c.includes("elodie@example.invalid"));assert(e.includes("Bonjour Lodie, test"));assert(c.includes("Bonjour Camille, test"));
     assert(!(await elodie.isChecked()));assert(!(await camilleCheck.isChecked()));
     await page.locator("[data-compose-close]").click();await page.locator('[data-mail-view="sent"]').click();
     await page.locator(".sent-row").first().click();await page.getByText("Message test",{exact:true}).waitFor();

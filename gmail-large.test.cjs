@@ -164,7 +164,7 @@ test("Gmail 50 Mio : parcours complet avec B2, Google et D1 simulés",async t=>{
     });
     await t.test("mail émis du bon compte avec lien B2, et pas de pièce jointe directe",async()=>{
       calls=[];const themed=payload(p.batch);themed.append("theme","default");const r=await post("/api/admin/gmail/send",themed);assert.equal(r.status,200);
-      assert.match(mail,/^From: baletisauvage@gmail.com\r\n/);
+      assert.equal(mail.split("\r\n")[0],"From: =?UTF-8?B?"+Buffer.from("Balèti Sauvage Montpellier").toString("base64")+"?= <baletisauvage@gmail.com>");
       assert(!mail.includes("multipart/mixed"));
       const plain=mail.match(/Content-Type: text\/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+/=\r\n]+)\r\n--/)[1];
       const body=Buffer.from(plain,"base64").toString("utf8");
@@ -231,7 +231,9 @@ test("Gmail 50 Mio : parcours complet avec B2, Google et D1 simulés",async t=>{
     });
     await t.test("envoi incertain : lien conservé mais pas de répétition automatique",async()=>{
       const prep=await stageMedium();sendLost=true;calls=[];
-      const res=await post("/api/admin/gmail/send",payload(prep.batch));sendLost=false;
+      const plain=payload(prep.batch);plain.append("theme","plain");
+      const res=await post("/api/admin/gmail/send",plain);sendLost=false;
+      assert.doesNotMatch(mail,/multipart\/alternative|text\/html/);assert(!Buffer.from(mail.split("\r\n\r\n")[1],"base64").toString().includes("baletisauvage.github.io"));
       assert.equal(res.status,502);assert.equal((await res.json()).uncertain,true);
       assert.equal(calls.filter(u=>u===googleSend).length,1);
       assert.equal((await worker.fetch(new Request(mailLink()),env)).status,200);
