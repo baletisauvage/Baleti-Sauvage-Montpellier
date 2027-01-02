@@ -77,7 +77,7 @@ async function gmailTheme(request,env) {
   }catch(e){return json({ok:false,error:e.status?e.message:"Impossible de charger ou enregistrer le fond."},e.status||500);}
 }
 async function resolveAppearance(message,env) {
-  if(!message.theme)return null; // Legacy clients: retain the original plain-text protocol.
+  if(!message.theme||message.theme==="plain")return null; // Exact text, no automatic site link or graphical MIME part.
   if(message.theme==="none")return {background:null,backgroundUrl:null,banner:false};
   if(message.theme==="banner")return {background:null,backgroundUrl:null,banner:true};
   if(message.theme==="site")return {background:null,backgroundUrl:SITE_PHOTO,banner:false};
