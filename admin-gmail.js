@@ -35,18 +35,20 @@
           '</textarea></label>' +
           (email
             ? (compose ? '' : '<p style="font-size:.9em;margin:8px 0"><strong>À : </strong>' + window.baletiEscape(email) + '</p>') +
+              (compose?'':'<label>Objet<input data-gmail-subject maxlength="150" value="Balèti Sauvage Montpellier" style="box-sizing:border-box;width:100%;font:inherit"></label>') +
               '<label>Pièces jointes Gmail (facultatif, 50 Mio au total)<input type="file" multiple data-gmail-attachments aria-label="Pièces jointes Gmail" /></label>' +
               '<small>Au-delà de 20 Mio, les fichiers sont accessibles à toute personne possédant le lien pendant 7 jours.</small>' +
-              '<label>Format du courriel<select data-gmail-theme style="display:block;width:100%;max-width:100%;min-height:44px;font:inherit"><option value="plain" selected>Texte simple (sans logo ni lien ajouté)</option><option value="default">Modèle graphique habituel</option><option value="site">Photo du site en fond (image intégrée)</option><option value="banner">Photo du site en bandeau (compatibilité)</option><option value="custom">Autre image privée</option><option value="none">Sans image de fond (avec logo)</option></select></label>' +
+              '<label>Format du courriel<select data-gmail-theme style="display:block;width:100%;max-width:100%;min-height:44px;font:inherit"><option value="plain" selected>Texte simple (sans logo ni lien ajouté)</option><option value="light">Graphique sobre (sans lien automatique)</option><option value="default">Modèle graphique habituel</option><option value="site">Photo du site en fond (image intégrée)</option><option value="banner">Photo du site en bandeau (compatibilité)</option><option value="custom">Autre image privée</option><option value="none">Sans image de fond (avec logo)</option></select></label>' +
               '<details data-gmail-appearance style="margin:8px 0"><summary style="cursor:pointer">Aperçu du courriel · options du modèle graphique</summary>' +
               '<div style="padding:8px 0"><div data-gmail-graphics hidden><label>Choisir une image (facultatif)<input type="file" data-gmail-background accept="image/jpeg,image/png,image/webp" /></label>' +
               '<div class="actions"><button type="button" data-gmail-save-theme>Utiliser comme fond habituel</button><button type="button" data-gmail-reset-theme>Rétablir le fond du site</button></div>' +
               '<small data-gmail-theme-status role="status" aria-live="polite"></small>' +
               '<div data-gmail-preview style="box-sizing:border-box;background-color:#34463b;background-size:cover;background-position:center;border-radius:12px;padding:24px 12px 26px;text-align:center;max-width:640px;margin:10px auto">' +
-              '<img src="' + SITE + 'assets/icon-180.png" alt="Balèti Sauvage" loading="lazy" width="44" height="44" style="display:block;width:44px;height:44px;border-radius:50%;margin:0 auto 22px">' +
+              '<img data-gmail-preview-logo src="' + SITE + 'assets/icon-180.png" alt="Balèti Sauvage" loading="lazy" width="44" height="44" style="display:block;width:44px;height:44px;border-radius:50%;margin:0 auto 22px">' +
               '<img data-gmail-preview-banner hidden src="' + SITE + 'assets/site-bg.jpg" alt="Les danseurs du Balèti Sauvage" loading="lazy" width="500" style="width:84%;max-width:500px;height:auto;margin:0 auto 18px;border-radius:8px">' +
               '<div data-gmail-preview-text style="box-sizing:border-box;width:84%;max-width:500px;margin:0 auto;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #e8dfc9;border-radius:10px;padding:24px 20px;font:17px/1.65 Georgia,Times New Roman,serif"></div>' +
               '<p style="margin:22px 0 0;padding:0;text-align:center"><a data-gmail-preview-link href="' + SITE + '" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:rgba(10,22,16,0.65);border-radius:16px;padding:6px 12px;color:#fff;font:14px/1.5 Georgia,Times New Roman,serif;text-decoration:underline">Balèti Sauvage Montpellier</a></p></div>' +
+              '<small data-gmail-light-note hidden>Le modèle sobre place ton texte avant les images, sans fond graphique ni lien automatique vers le site.</small>' +
               '<small>Le logo et les photos sont intégrés au courriel (CID), sans téléchargement externe. Certaines messageries peuvent masquer le fond ou présenter ces images comme pièces jointes : le texte reste lisible.</small></div>' +
               '<div data-gmail-preview-plain style="white-space:pre-wrap;overflow-wrap:anywhere;background:#fffdf7;color:#21392e;border:1px solid #e8dfc9;border-radius:6px;padding:14px;font:16px/1.6 system-ui,sans-serif"></div><small data-gmail-plain-note>Le texte est envoyé tel quel, sans image ni lien ajouté vers le site. Les fichiers restent disponibles en pièce jointe ou par lien de téléchargement selon leur taille.</small></div></details>'
             : "") +
@@ -161,16 +163,30 @@
     const graphics=panel.querySelector("[data-gmail-graphics]"),plainPreview=panel.querySelector("[data-gmail-preview-plain]"),plainNote=panel.querySelector("[data-gmail-plain-note]");
     const state={blob:null,previewUrl:null,pending:false};appearanceStates.set(panel,state);
     function draw(){
-      const plain=select.value==="plain",banner=select.value==="banner",no=plain||select.value==="none"||banner,custom=select.value==="custom";
+      const plain=select.value==="plain",light=select.value==="light",banner=select.value==="banner"||light,no=plain||select.value==="none"||banner,custom=select.value==="custom";
       if(graphics)graphics.hidden=plain;
       if(plainPreview){plainPreview.hidden=!plain;plainPreview.textContent=area.value;}
       if(plainNote)plainNote.hidden=!plain;
       const url=no?null:custom?state.previewUrl:select.value==="site"?SITE+"assets/site-bg.jpg":(savedPreview||SITE+"assets/site-bg.jpg");
-      const bannerImage=panel.querySelector("[data-gmail-preview-banner]");
-      if(bannerImage){bannerImage.hidden=!banner;bannerImage.style.display=banner?"block":"none";}
+      const bannerImage=panel.querySelector("[data-gmail-preview-banner]"),logo=panel.querySelector("[data-gmail-preview-logo]"),lightNote=panel.querySelector("[data-gmail-light-note]");
+      if(lightNote)lightNote.hidden=!light;
+      if(bannerImage){bannerImage.hidden=!banner;bannerImage.style.display=banner?"block":"none";bannerImage.style.width=light?"100%":"84%";bannerImage.style.margin=light?"0":"0 auto 18px";}
+      if(logo){logo.style.order=light?"-1":"";logo.style.margin=light?"18px 0 12px":"0 auto 22px";}
+      preview.style.display=light?"flex":"";
+      preview.style.flexDirection=light?"column":"";
+      preview.style.alignItems=light?"flex-start":"";
+      preview.style.padding=light?"16px":"24px 12px 26px";
+      text.style.order=light?"-2":"";
+      text.style.width=light?"100%":"84%";
+      text.style.margin=light?"0":"0 auto";
+      text.style.padding=light?"0":"24px 20px";
+      text.style.border=light?"0":"1px solid #e8dfc9";
+      text.style.font=light?"16px/1.6 Arial,sans-serif":"17px/1.65 Georgia,Times New Roman,serif";
+      footer.hidden=light;
+      if(footer.parentElement)footer.parentElement.hidden=light;
       preview.style.backgroundImage=url?'url("'+url+'")':"none";
-      preview.style.backgroundColor=no?"#e9e2d0":"#34463b";
-      text.style.backgroundColor=no?"#f8f5eb":"rgba(10,22,16,0.58)";
+      preview.style.backgroundColor=light?"#fff":no?"#e9e2d0":"#34463b";
+      text.style.backgroundColor=light?"#fff":no?"#f8f5eb":"rgba(10,22,16,0.58)";
       footer.style.backgroundColor=no?"transparent":"rgba(10,22,16,0.65)";footer.style.color=no?"#21392e":"#fff";
       text.style.color=no?"#21392e":"#fff";text.textContent=area.value;
       save.disabled=plain||state.pending||!state.blob;reset.disabled=plain||state.pending;file.disabled=plain||state.pending;
@@ -209,9 +225,12 @@
     const state=appearanceStates.get(panel);
     if(state?.pending)throw Error("Attends la fin de la préparation de l’image.");
     const chosen=panel.querySelector("[data-gmail-theme]")?.value;
-    const theme=["plain","default","site","banner","custom","none"].includes(chosen)?chosen:"default";
+    const theme=["plain","light","default","site","banner","custom","none"].includes(chosen)?chosen:"default";
     if(theme==="custom"&&!state?.blob)throw Error("Choisis une image ou le fond habituel.");
-    return {input,area,files,total,body,theme,background:state?.blob};
+    const subjectInput=panel.querySelector("[data-gmail-subject]");
+    const subject=typeof subjectInput?.value==="string"?subjectInput.value.trim():undefined;
+    if(subject!==undefined&&(!subject||subject.length>150||/[\x00-\x1f\x7f]/.test(subject)))throw Error("Indique un objet valide (150 caractères maximum).");
+    return {input,area,files,total,body,theme,background:state?.blob,subject,subjectInput:subject!==undefined?subjectInput:null};
   }
   async function sendOne(api,m,progress) {
     const {to,body,subject,files,total,theme,background}=m;
@@ -257,6 +276,7 @@
     let options;
     try{options=mailOptions(panel);}catch(e){status.textContent=e.message;return;}
     busy=true;button.disabled=options.area.disabled=options.input.disabled=true;
+    if(options.subjectInput)options.subjectInput.disabled=true;
     const label=button.textContent;
     try{
       button.textContent="Envoi…";
@@ -265,7 +285,7 @@
       status.textContent="✓ Mail envoyé depuis "+SENDER+"."+(options.total>DIRECT_MAX?" Liens privés valables 7 jours.":"")+(r.historyRecorded?"":" Historique non confirmé : ne renvoie pas le message.");
       options.input.value="";
     }finally{
-      button.disabled=options.area.disabled=options.input.disabled=false;button.textContent=label;busy=false;
+      button.disabled=options.area.disabled=options.input.disabled=false;if(options.subjectInput)options.subjectInput.disabled=false;button.textContent=label;busy=false;
     }
   };
 

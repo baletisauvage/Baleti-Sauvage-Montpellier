@@ -159,7 +159,7 @@ async function readMessage(request) {
     files.reduce((total, f) => total + f.size, 0) > DIRECT_MAX)
     throw failure(413, "Maximum 5 pièces jointes non vides et 20 Mio en envoi direct.");
   const theme=data.get("theme"), background=data.get("background");
-  if (theme !== null && !["plain","default","site","banner","custom","none"].includes(theme) ||
+  if (theme !== null && !["plain","light","default","site","banner","custom","none"].includes(theme) ||
       theme==="custom" && (!background || typeof background.arrayBuffer!=="function" || background.type!=="image/jpeg" || !background.size || background.size>MAX_BACKGROUND) ||
       theme!=="custom" && background!==null)
     throw failure(400,"Apparence du mail invalide.");
@@ -182,7 +182,7 @@ function inlineImage(type, id, data) {
     "Content-ID: <"+id+">", "Content-Transfer-Encoding: base64", "", fold(data)];
 }
 function messageParts(message) {
-  const plain=textPart("text/plain",message.body+(message.appearance?"\n\n"+SITE_URL:""));
+  const plain=textPart("text/plain",message.body+(message.appearance&&!message.appearance.light?"\n\n"+SITE_URL:""));
   if(!message.appearance)return plain;
   const alt="baleti_alt_"+randomId();
   const rel="baleti_rel_"+randomId();

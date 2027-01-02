@@ -163,13 +163,14 @@ test("Gmail 50 Mio : parcours complet avec B2, Google et D1 simulés",async t=>{
       assert.equal(calls.filter(u=>u===googleSend).length,0);identity=sender;
     });
     await t.test("mail émis du bon compte avec lien B2, et pas de pièce jointe directe",async()=>{
-      calls=[];const themed=payload(p.batch);themed.append("theme","default");const r=await post("/api/admin/gmail/send",themed);assert.equal(r.status,200);
+      calls=[];const themed=payload(p.batch);themed.append("theme","light");const r=await post("/api/admin/gmail/send",themed);assert.equal(r.status,200);
       assert.equal(mail.split("\r\n")[0],"From: =?UTF-8?B?"+Buffer.from("Balèti Sauvage Montpellier").toString("base64")+"?= <baletisauvage@gmail.com>");
       assert(!mail.includes("multipart/mixed"));
       const plain=mail.match(/Content-Type: text\/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+/=\r\n]+)\r\n--/)[1];
       const body=Buffer.from(plain,"base64").toString("utf8");
       const rich=mail.match(/Content-Type: text\/html; charset=UTF-8\r\nContent-ID: <[a-z0-9@.]+>\r\nContent-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+/=\r\n]+)\r\n--/)[1];
-      assert.match(Buffer.from(rich,"base64").toString("utf8"),/href="https:\/\/test\.invalid\/api\/gmail\/download\?token=/);
+      const html=Buffer.from(rich,"base64").toString("utf8");assert.match(html,/href="https:\/\/test\.invalid\/api\/gmail\/download\?token=/);
+      assert(!body.includes("https://baletisauvage.github.io"));assert(!html.includes("https://baletisauvage.github.io"));
       link=body.match(/https:\/\/test\.invalid\/api\/gmail\/download\?token=[a-f0-9]{64}/)[0];
       token=new URL(link).searchParams.get("token");
       assert.equal(token.length,64);

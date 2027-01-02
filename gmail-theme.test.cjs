@@ -58,7 +58,7 @@ test('Apparence Gmail : accès privé, MIME HTML et texte, fond global et ponctu
   };
   const post=(route,body,type)=>worker.fetch(new Request(base+route,{method:'POST',headers:{Origin:origin,Cookie:cookie,...(type?{'Content-Type':type}:{})},body}),env);
   const get=route=>worker.fetch(new Request(base+route,{headers:{Cookie:cookie}}),env);
-  const send=(mode,background,attachment)=>{const f=new FormData();f.append('to','recipient@example.invalid');f.append('body','Bonjour <script>alert(1)</script> & é\nMerci');f.append('theme',mode);if(background)f.append('background',new File([background],'theme.jpg',{type:'image/jpeg'}));if(attachment)f.append('attachments',new File(['témoin'],'note.txt'));return post('/api/admin/gmail/send',f);};
+  const send=(mode,background,attachment,subject)=>{const f=new FormData();f.append('to','recipient@example.invalid');f.append('body','Bonjour <script>alert(1)</script> & é\nMerci');f.append('theme',mode);if(background)f.append('background',new File([background],'theme.jpg',{type:'image/jpeg'}));if(attachment)f.append('attachments',new File(['témoin'],'note.txt'));if(subject!==undefined)f.append('subject',subject);return post('/api/admin/gmail/send',f);};
   try {
     await t.test('aucun accès anonyme ou origine non autorisée',async()=>{
       assert.equal((await get('/api/admin/gmail/theme')).status,401);
@@ -94,6 +94,23 @@ test('Apparence Gmail : accès privé, MIME HTML et texte, fond global et ponctu
       assert.equal((await send('custom',Buffer.from(DEFAULT_BACKGROUND,'base64'))).status,200);assertInline(raw,DEFAULT_BACKGROUND);
       assert.equal((await (await get('/api/admin/gmail/theme')).json()).background,custom);
     });
+    await t.test('graphique sobre : texte en premier, logo et photo CID, aucun lien automatique, objet réel',async()=>{
+      const subject='Informations du Balèti en janvier';
+      const original='Bonjour <script>alert(1)</script> & é\r\nMerci';
+      assert.equal((await send('light',null,true,subject)).status,200);
+      assert.match(raw,new RegExp('Subject: =\\?UTF-8\\?B\\?'+Buffer.from(subject).toString('base64').replace(/[+]/g,'\\+')+'\\?='));
+      assertInline(raw,DEFAULT_BACKGROUND,'banner');
+      assert.equal(leaves(raw).length,5);
+      assert.equal(part(raw,'text/plain').bytes.toString(),original);
+      const html=part(raw,'text/html').bytes.toString();
+      assert.match(html,/&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+      assert(html.indexOf('Bonjour')<html.indexOf('<img'));
+      assert.doesNotMatch(html,/<table|<a\s|https?:\/\/|background-image|background="/i);
+      assert.equal(part(raw,'application/octet-stream').bytes.toString(),'témoin');
+      assert.equal((await send('light')).status,200);
+      assertInline(raw,DEFAULT_BACKGROUND,'banner');assert.equal(leaves(raw).length,4);
+      assert.equal((await (await get('/api/admin/gmail/theme')).json()).background,custom);
+    });
     await t.test('mode texte simple : sans HTML ni lien automatique, même avec un fond enregistré',async()=>{
       const body='Bonjour <script>alert(1)</script> & é\r\nMerci';
       assert.equal((await send('plain')).status,200);
@@ -113,7 +130,7 @@ test('Apparence Gmail : accès privé, MIME HTML et texte, fond global et ponctu
     await t.test('refus des fichiers et modes invalides avant émission',async()=>{
       const n=sent;assert.equal((await post('/api/admin/gmail/theme',Buffer.from('x'),'image/jpeg')).status,400);
       assert.equal((await post('/api/admin/gmail/theme',new Uint8Array(256*1024+1),'image/jpeg')).status,413);
-      assert.equal((await send('unknown')).status,400);assert.equal((await send('custom',Buffer.from('x'))).status,400);assert.equal((await send('none',Buffer.from(custom,'base64'))).status,400);assert.equal((await send('plain',Buffer.from(custom,'base64'))).status,400);assert.equal((await send('banner',Buffer.from(custom,'base64'))).status,400);assert.equal((await send('site',Buffer.from(custom,'base64'))).status,400);assert.equal(sent,n);
+      assert.equal((await send('unknown')).status,400);assert.equal((await send('custom',Buffer.from('x'))).status,400);assert.equal((await send('none',Buffer.from(custom,'base64'))).status,400);assert.equal((await send('light',Buffer.from(custom,'base64'))).status,400);assert.equal((await send('light',null,false,'Objet\r\nBcc: other@example.invalid')).status,400);assert.equal((await send('plain',Buffer.from(custom,'base64'))).status,400);assert.equal((await send('banner',Buffer.from(custom,'base64'))).status,400);assert.equal((await send('site',Buffer.from(custom,'base64'))).status,400);assert.equal(sent,n);
     });
   }finally{global.fetch=old;db.close();}
 });
@@ -144,7 +161,10 @@ test("Aperçu DOM : mise en page, texte et contraste en mode sans fond",async()=
   assert.equal(footer.style.backgroundColor,"rgba(10,22,16,0.65)");
   select.value="banner";select.onchange();
   assert.equal(banner.hidden,false);assert.equal(preview.style.backgroundImage,"none");
+  select.value="light";select.onchange();
+  assert.equal(banner.hidden,false);assert.equal(footer.hidden,true);assert.equal(preview.style.backgroundImage,"none");assert.equal(preview.style.backgroundColor,"#fff");assert.equal(message.style.order,"-2");
   select.value="site";select.onchange();
+  assert.equal(footer.hidden,false);assert.equal(message.style.order,"");
   assert.equal(banner.hidden,true);assert.match(preview.style.backgroundImage,/site-bg\.jpg/);
   select.value="none";select.onchange();
   assert.equal(preview.style.backgroundImage,"none");
@@ -203,7 +223,18 @@ test('Chromium : un clic réel et aperçu facultatif, choix ponctuel et fond hab
     assert.equal(await page.locator('[data-gmail-preview]').evaluate(el=>el.style.backgroundImage),'none');
     await send.click();await page.waitForFunction(()=>!document.querySelector('[data-channel="gmail"]').disabled);
     assert.equal(sends.length,4);assert.match(sends[3],/name="theme"\r\n\r\nbanner/);assert(!sends[3].includes('name="background"'));
+    await page.locator('[data-gmail-theme]').selectOption('light');
+    assert(await page.locator('[data-gmail-preview-banner]').isVisible());
+    assert(!(await page.locator('[data-gmail-preview-link]').isVisible()));
+    assert(await page.locator('[data-gmail-preview-text]').evaluate(el=>el.getBoundingClientRect().top < el.parentElement.querySelector('[data-gmail-preview-banner]').getBoundingClientRect().top));
+    await page.locator('[data-gmail-subject]').fill('Informations de janvier');
+    await send.click();await page.waitForFunction(()=>!document.querySelector('[data-channel="gmail"]').disabled);
+    assert.equal(sends.length,5);assert.match(sends[4],/name="theme"\r\n\r\nlight/);assert.match(sends[4],/name="subject"\r\n\r\nInformations de janvier/);
+    await page.locator('[data-gmail-subject]').fill('');
+    await send.click();assert.equal(sends.length,5);assert(await page.getByText('Indique un objet valide (150 caractères maximum).').isVisible());
+    await page.locator('[data-gmail-subject]').fill('Balèti Sauvage Montpellier');
     await page.locator('[data-gmail-theme]').selectOption('site');
+    assert(await page.locator('[data-gmail-preview-link]').isVisible());
     assert(!(await page.locator('[data-gmail-preview-banner]').isVisible()));
     assert.match(await page.locator('[data-gmail-preview]').evaluate(el=>el.style.backgroundImage),/site-bg\.jpg/);
 

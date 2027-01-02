@@ -76,6 +76,7 @@ async function gmailTheme(request,env) {
 }
 async function resolveAppearance(message,env) {
   if(!message.theme||message.theme==="plain")return null; // Exact text, no automatic site link or graphical MIME part.
+  if(message.theme==="light")return {background:null,banner:true,light:true};
   if(message.theme==="none")return {background:null,banner:false};
   if(message.theme==="banner")return {background:null,banner:true};
   if(message.theme==="site")return {background:DEFAULT_BACKGROUND,banner:false};
@@ -95,6 +96,13 @@ function bodyHtml(body, links) {
   }).join("<br>");
 }
 function htmlMessage(message,ids) {
+  // A deliberately simple mail: readable message first, embedded signature images,
+  // no automatic site URL, background-image CSS, nested tables or extra signature.
+  // Download links explicitly requested by the administrator remain available.
+  if(message.appearance.light)return '<!doctype html><html lang="fr"><body style="margin:0;padding:16px;background:#fff;color:#21392e;font:16px/1.6 Arial,sans-serif">'+
+    '<div style="overflow-wrap:anywhere">'+bodyHtml(message.body,message.links)+'</div>'+
+    '<p style="margin:18px 0 12px"><img src="cid:'+ids.logo+'" width="44" height="44" alt="Balèti Sauvage" style="display:block;width:44px;height:44px"></p>'+
+    '<p style="margin:0"><img src="cid:'+ids.banner+'" alt="Les danseurs du Balèti Sauvage" width="500" style="display:block;width:100%;max-width:500px;height:auto"></p></body></html>';
   const bgUrl=message.appearance.background?"cid:"+ids.background:null;
   const bg=!!bgUrl;
   const bgAttr=bg?' background="'+bgUrl+'"':'';

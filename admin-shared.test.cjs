@@ -137,7 +137,7 @@ test("Les onze pages chargent les ressources communes versionnées et les script
       if(!/\bsrc\s*=|type\s*=\s*["']module/i.test(s[1]))new vm.Script(s[2],{filename:file});
     }
     if(["admin-contacts.html","admin-messages.html"].includes(file)){
-      assert(html.includes('src="admin-gmail.js?v=mail-cid-20270102"'),file);
+      assert(html.includes('src="admin-gmail.js?v=mail-light-20270102"'),file);
       assert(!html.includes(".reply-panel {"),file);
     }
   }
