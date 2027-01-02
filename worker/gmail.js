@@ -1,6 +1,7 @@
 import { json, apiError } from "./http.js";
 import { claimHistory, finishHistory } from "./gmail-history.js";
 import { MAX_BACKGROUND, SITE_URL, resolveAppearance, htmlMessage } from "./gmail-theme.js";
+import { DEFAULT_BACKGROUND, FAVICON } from "./gmail-theme-assets.js";
 import { DIRECT_MAX, TOTAL_MAX, FILE_MAX, prepareLinkedFiles, activateLinkedFiles,
   revokeLinkedFiles, fileError } from "./gmail-files.js";
 
@@ -175,21 +176,26 @@ function textPart(type, body) {
   return ["Content-Type: " + type + "; charset=UTF-8", "Content-Transfer-Encoding: base64", "", fold(b64(utf8(body.replace(/\r\n|\r|\n/g,"\r\n"))))];
 }
 const randomId=()=>crypto.randomUUID().replace(/-/g,"");
+// Keep each image in multipart/related with the HTML that references it.
+function inlineImage(type, id, data) {
+  return ["Content-Type: "+type, "Content-Disposition: inline",
+    "Content-ID: <"+id+">", "Content-Transfer-Encoding: base64", "", fold(data)];
+}
 function messageParts(message) {
   const plain=textPart("text/plain",message.body+(message.appearance?"\n\n"+SITE_URL:""));
   if(!message.appearance)return plain;
   const alt="baleti_alt_"+randomId();
-  const ids={background:randomId()+"@baletisauvage.github.io"};
-  const html=textPart("text/html",htmlMessage(message,ids));
-  // Standard designs use the site's existing public image URLs. With no
-  // explicit files, the message has exactly two text alternatives and no
-  // MIME image parts for webmail to expose as attachments.
-  const parts=['Content-Type: multipart/alternative; boundary="'+alt+'"',"","--"+alt,...plain,"--"+alt];
-  if(!message.appearance.background)return [...parts,...html,"--"+alt+"--"];
   const rel="baleti_rel_"+randomId();
-  return [...parts,'Content-Type: multipart/related; boundary="'+rel+'"; type="text/html"',"","--"+rel,...html,
-    "--"+rel,"Content-Type: image/jpeg","Content-Disposition: inline",
-    "Content-ID: <"+ids.background+">","Content-Transfer-Encoding: base64","",fold(message.appearance.background),"--"+rel+"--","--"+alt+"--"];
+  const cid=()=>randomId()+"@baletisauvage.github.io";
+  const ids={html:cid(),logo:cid(),background:cid(),banner:cid()};
+  const [htmlType,...htmlBody]=textPart("text/html",htmlMessage(message,ids));
+  const parts=['Content-Type: multipart/alternative; boundary="'+alt+'"',"","--"+alt,...plain,"--"+alt,
+    'Content-Type: multipart/related; boundary="'+rel+'"; type="text/html";',
+    ' start="<'+ids.html+'>"',"","--"+rel,htmlType,"Content-ID: <"+ids.html+">",...htmlBody,
+    "--"+rel,...inlineImage("image/png",ids.logo,FAVICON)];
+  if(message.appearance.background)parts.push("--"+rel,...inlineImage("image/jpeg",ids.background,message.appearance.background));
+  if(message.appearance.banner)parts.push("--"+rel,...inlineImage("image/jpeg",ids.banner,DEFAULT_BACKGROUND));
+  return [...parts,"--"+rel+"--","--"+alt+"--"];
 }
 // RFC 2047: fold encoded UTF-8 words at character boundaries.
 function subjectHeader(subject) {

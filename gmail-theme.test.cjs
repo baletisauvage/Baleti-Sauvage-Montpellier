@@ -12,6 +12,37 @@ function leaves(raw){
   return [{headers:h,bytes:Buffer.from(b,'base64')}];
 }
 function part(raw,type){const p=leaves(raw).find(p=>p.headers.includes('Content-Type: '+type));assert(p,`missing ${type}`);return p;}
+function assertInline(raw, expected, placement="background") {
+  const all=leaves(raw),htmlPart=part(raw,'text/html'),html=htmlPart.bytes.toString();
+  const ids=all.filter(p=>p.headers.includes('Content-Type: image/')).map(p=>{
+    assert.match(p.headers,/Content-Disposition: inline/);
+    assert.doesNotMatch(p.headers,/filename=/);
+    const id=p.headers.match(/Content-ID: <([^>]+)>/)?.[1];assert(id);return id;
+  });
+  assert.equal(ids.length,expected?2:1);
+  assert.equal(new Set(ids).size,ids.length);
+  const htmlId=htmlPart.headers.match(/Content-ID: <([^>]+)>/)?.[1];assert(htmlId);
+  assert(!ids.includes(htmlId));
+  assert(raw.includes('type="text/html";\r\n start="<'+htmlId+'>"'));
+  assert.match(raw,/Content-Type: multipart\/related/);
+  assert.deepEqual(new Set([...html.matchAll(/cid:([a-z0-9@.]+)/g)].map(m=>m[1])),new Set(ids));
+  assert(!/\b(?:src|background)="https?:/i.test(html));
+  assert(!/url\(\s*['"]?https?:/i.test(html));
+  assert(!html.includes('/assets/'));
+  const logo=part(raw,'image/png');
+  assert.deepEqual(logo.bytes,fs.readFileSync('assets/icon-180.png'));
+  assert(html.includes('src="cid:'+ids[0]+'"'));
+  if(expected){
+    assert.equal(part(raw,'image/jpeg').bytes.toString('base64'),expected);
+    if(placement==='banner'){
+      assert(html.includes('<img src="cid:'+ids[1]+'"'));
+      assert(!html.includes('background="'));
+    }else{
+      assert(html.includes('background="cid:'+ids[1]+'"'));
+      assert(html.includes("background-image:url('cid:"+ids[1]+"')"));
+    }
+  }else assert(!html.includes('background="'));
+}
 test('Apparence Gmail : accès privé, MIME HTML et texte, fond global et ponctuel',async t=>{
   const db=new DatabaseSync(':memory:');
   class Q {constructor(q,args=[]){this.q=q;this.args=args;}bind(...args){return new Q(this.q,args);}async first(){return db.prepare(this.q).get(...this.args)||null;}async all(){return {results:db.prepare(this.q).all(...this.args)};}async run(){return {meta:{changes:Number(db.prepare(this.q).run(...this.args).changes)}};}}
@@ -36,37 +67,31 @@ test('Apparence Gmail : accès privé, MIME HTML et texte, fond global et ponctu
       assert.equal((await worker.fetch(denied,env)).status,403);assert.equal(sent,0);
       const login=await post('/api/login',JSON.stringify({password:'fake-local'}),'application/json');assert.equal(login.status,200);cookie=login.headers.get('set-cookie').split(';')[0];
     });
-    await t.test('défaut : images publiques sans fichier joint, texte échappé et MIME alternatif',async()=>{
+    await t.test('défaut : images intégrées CID, texte échappé et MIME alternatif',async()=>{
       const status=await get('/api/admin/gmail/theme');assert.equal(status.status,200);assert.equal((await status.json()).background,null);
       const r=await send('default',null,true);assert.equal(r.status,200);assert.equal(raw.split('\r\n')[0],'From: =?UTF-8?B?'+Buffer.from('Balèti Sauvage Montpellier').toString('base64')+'?= <baletisauvage@gmail.com>');
       const plain=part(raw,'text/plain').bytes.toString(),rich=part(raw,'text/html').bytes.toString();
       assert.match(plain,/Bonjour <script>alert\(1\)<\/script>/);assert.match(plain,/https:\/\/baletisauvage\.github\.io\/Baleti-Sauvage-Montpellier\//);
       assert.match(rich,/&lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; é/);assert(!rich.includes('<script>'));assert.match(rich,/href="https:\/\/baletisauvage\.github\.io\/Baleti-Sauvage-Montpellier\/"/);
-      assert(rich.includes('background="'+origin+'/Baleti-Sauvage-Montpellier/assets/site-bg.jpg"'));assert.match(rich,/rgba\(10,22,16,0\.58\)/);
-      assert(rich.includes('src="'+origin+'/Baleti-Sauvage-Montpellier/assets/icon-180.png"'));assert(!rich.includes('cid:'));
+      assertInline(raw,DEFAULT_BACKGROUND);assert.match(rich,/rgba\(10,22,16,0\.58\)/);
       assert.match(rich,/width="84%"/);assert.match(rich,/font:17px\/1\.65 Georgia/);assert.match(rich,/width="44" height="44"/);assert.match(rich,/border-radius:50%/);assert.match(rich,/>Balèti Sauvage Montpellier<\/a>/);
-      assert(!leaves(raw).some(p=>p.headers.includes('Content-Type: image/')));
+      assert.equal(leaves(raw).length,5);
       assert.equal(part(raw,'application/octet-stream').bytes.toString(),'témoin');
       assert.equal((await send('default')).status,200);
-      assert.equal(leaves(raw).length,2);assert(!raw.includes('Content-Disposition: attachment'));assert(!raw.includes('multipart/mixed'));
+      assertInline(raw,DEFAULT_BACKGROUND);assert.equal(leaves(raw).length,4);assert(!raw.includes('Content-Disposition: attachment'));assert(!raw.includes('multipart/mixed'));
 
     });
     await t.test('fond enregistré globalement, puis ponctuel, sans fuite publique',async()=>{
       const save=await post('/api/admin/gmail/theme',Buffer.from(custom,'base64'),'image/jpeg');assert.equal(save.status,200);assert.equal((await save.json()).background,custom);
       assert.equal((await (await get('/api/admin/gmail/theme')).json()).background,custom);
       const pub=await worker.fetch(new Request(base+'/api/public'),env);assert.equal(pub.status,200);assert(!(await pub.text()).includes(custom));
-      assert.equal((await send('default')).status,200);assert.equal(part(raw,'image/jpeg').bytes.toString('base64'),custom);
-      const jpeg=part(raw,'image/jpeg');assert.match(jpeg.headers,/Content-Disposition: inline/);assert(!jpeg.headers.includes('filename='));
-      assert(part(raw,'text/html').bytes.toString().includes('cid:'+jpeg.headers.match(/Content-ID: <([^>]+)>/)[1]));
+      assert.equal((await send('default')).status,200);assertInline(raw,custom);
       for(const mode of ['site','banner']){
-        assert.equal((await send(mode)).status,200);assert.equal(leaves(raw).length,2);
-        const html=part(raw,'text/html').bytes.toString();
-        assert(html.includes(origin+'/Baleti-Sauvage-Montpellier/assets/site-bg.jpg'));assert(!html.includes('cid:'));
-        if(mode==='banner'){assert(html.includes('<img src="'+origin+'/Baleti-Sauvage-Montpellier/assets/site-bg.jpg"'));assert(!html.includes('background="'));}
-        else assert(html.includes('background="'));
+        assert.equal((await send(mode)).status,200);assert.equal(leaves(raw).length,4);
+        assertInline(raw,DEFAULT_BACKGROUND,mode);
       }
 
-      assert.equal((await send('custom',Buffer.from(DEFAULT_BACKGROUND,'base64'))).status,200);assert.equal(part(raw,'image/jpeg').bytes.toString('base64'),DEFAULT_BACKGROUND);
+      assert.equal((await send('custom',Buffer.from(DEFAULT_BACKGROUND,'base64'))).status,200);assertInline(raw,DEFAULT_BACKGROUND);
       assert.equal((await (await get('/api/admin/gmail/theme')).json()).background,custom);
     });
     await t.test('mode texte simple : sans HTML ni lien automatique, même avec un fond enregistré',async()=>{
@@ -81,9 +106,9 @@ test('Apparence Gmail : accès privé, MIME HTML et texte, fond global et ponctu
       assert.equal((await (await get('/api/admin/gmail/theme')).json()).background,custom);
     });
     await t.test('sans fond conserve le favicon et le pied de mail ; rétablissement du défaut',async()=>{
-      assert.equal((await send('none')).status,200);assert.equal(leaves(raw).length,2);assert.match(part(raw,'text/html').bytes.toString(),/assets\/icon-180\.png/);
+      assert.equal((await send('none')).status,200);assert.equal(leaves(raw).length,3);assertInline(raw,null);
       assert.equal((await post('/api/admin/gmail/theme?reset=1')).status,200);
-      assert.equal((await send('default')).status,200);assert.equal(leaves(raw).length,2);assert(part(raw,'text/html').bytes.toString().includes('assets/site-bg.jpg'));
+      assert.equal((await send('default')).status,200);assert.equal(leaves(raw).length,4);assertInline(raw,DEFAULT_BACKGROUND);
     });
     await t.test('refus des fichiers et modes invalides avant émission',async()=>{
       const n=sent;assert.equal((await post('/api/admin/gmail/theme',Buffer.from('x'),'image/jpeg')).status,400);

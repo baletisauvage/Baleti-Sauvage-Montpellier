@@ -134,8 +134,8 @@ test("Gmail 50 Mio : parcours complet avec B2, Google et D1 simulés",async t=>{
       assert.equal(r.status,200);
       assert.match(mail,/Content-Type: multipart\/mixed/);
       assert(mail.length>20*M && mail.length<35*M);
-      assert.match(mail,/multipart\/alternative/);assert.doesNotMatch(mail,/multipart\/related/);
-      assert.doesNotMatch(mail,/Content-Type: image\//);
+      assert.match(mail,/multipart\/alternative/);assert.match(mail,/multipart\/related/);
+      assert.match(mail,/Content-Type: image\/png/);assert.match(mail,/Content-Type: image\/jpeg/);
       assert(!calls.some(u=>u.includes("b2")));
       assert.equal(calls.filter(u=>u===googleSend).length,1);
       mail="";
@@ -168,7 +168,7 @@ test("Gmail 50 Mio : parcours complet avec B2, Google et D1 simulés",async t=>{
       assert(!mail.includes("multipart/mixed"));
       const plain=mail.match(/Content-Type: text\/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+/=\r\n]+)\r\n--/)[1];
       const body=Buffer.from(plain,"base64").toString("utf8");
-      const rich=mail.match(/Content-Type: text\/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+/=\r\n]+)\r\n--/)[1];
+      const rich=mail.match(/Content-Type: text\/html; charset=UTF-8\r\nContent-ID: <[a-z0-9@.]+>\r\nContent-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+/=\r\n]+)\r\n--/)[1];
       assert.match(Buffer.from(rich,"base64").toString("utf8"),/href="https:\/\/test\.invalid\/api\/gmail\/download\?token=/);
       link=body.match(/https:\/\/test\.invalid\/api\/gmail\/download\?token=[a-f0-9]{64}/)[0];
       token=new URL(link).searchParams.get("token");
