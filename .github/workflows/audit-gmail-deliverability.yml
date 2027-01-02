@@ -1,0 +1,30 @@
+name: Audit Gmail deliverability (isolated)
+on:
+  push:
+    branches: [audit/gmail-deliverability-20270102]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          npm install --no-save --ignore-scripts playwright@1.58.2
+          if command -v google-chrome; then
+            echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Public pages unchanged
+        run: git diff --exit-code HEAD^ HEAD -- index.html
+      - name: Gmail MIME, security, browser and admin tests
+        env:
+          RUN_BROWSER_TESTS: '1'
+        run: node --test --test-concurrency=2 gmail-theme.test.cjs gmail-security.test.cjs gmail-large.test.cjs inbox-correspondence.test.cjs admin-mobile-forms.test.cjs admin-shared.test.cjs admin-access.test.cjs

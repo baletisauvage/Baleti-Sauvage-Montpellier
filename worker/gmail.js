@@ -5,6 +5,7 @@ import { DIRECT_MAX, TOTAL_MAX, FILE_MAX, prepareLinkedFiles, activateLinkedFile
   revokeLinkedFiles, fileError } from "./gmail-files.js";
 
 const SENDER = "baletisauvage@gmail.com";
+const SENDER_NAME = "Balèti Sauvage Montpellier";
 const SUBJECT = "Balèti Sauvage Montpellier";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const IDENTITY_URL = "https://openidconnect.googleapis.com/v1/userinfo";
@@ -157,7 +158,7 @@ async function readMessage(request) {
     files.reduce((total, f) => total + f.size, 0) > DIRECT_MAX)
     throw failure(413, "Maximum 5 pièces jointes non vides et 20 Mio en envoi direct.");
   const theme=data.get("theme"), background=data.get("background");
-  if (theme !== null && !["default","site","banner","custom","none"].includes(theme) ||
+  if (theme !== null && !["plain","default","site","banner","custom","none"].includes(theme) ||
       theme==="custom" && (!background || typeof background.arrayBuffer!=="function" || background.type!=="image/jpeg" || !background.size || background.size>MAX_BACKGROUND) ||
       theme!=="custom" && background!==null)
     throw failure(400,"Apparence du mail invalide.");
@@ -199,7 +200,8 @@ function subjectHeader(subject) {
 }
 async function* mimeChunks(message) {
   const {to,files}=message;
-  const lines = ["From: " + SENDER, "To: " + to,
+  const lines = ["From: " + subjectHeader(SENDER_NAME) + " <" + SENDER + ">", "To: " + to,
+    "Date: " + new Date().toUTCString().replace(/GMT$/, "+0000"),
     "Subject: " + subjectHeader(message.subject), "MIME-Version: 1.0"];
   const text=messageParts(message);
   if (!files.length) {yield utf8([...lines,...text,""].join("\r\n"));return;}
